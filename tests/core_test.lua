@@ -33,7 +33,12 @@ namespace.HammerCore = { Start = function() namespace.started = true end,
     Print = function(message) messages[#messages + 1] = message end }
 assert(loadfile("Numbers.lua"))("HammerLink", namespace)
 assert(loadfile("Core.lua"))("HammerLink", namespace)
-assert(namespace.VERSION == "0.15.2", "expected the visible addon version")
+for _, filename in ipairs({ "HammerLink.toc", "HammerLink_Camelot.toc" }) do
+    local toc = assert(io.open(filename, "r"))
+    local version = toc:read("*a"):match("\n## Version:%s*(%S+)")
+    toc:close()
+    assert(namespace.VERSION == version, "expected the fallback version to match " .. filename)
+end
 assert(namespace.GetMetadata("Version") == "0.3.0", "expected addon metadata helper")
 eventFrame.callback(nil, "ADDON_LOADED", "HammerLink")
 assert(namespace.started, "expected HammerCore to start once saved variables load")
