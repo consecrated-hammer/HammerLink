@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
+- **Talents show up for roll call.** WoW Forever now exports your active build in both formats. You’ll get the game’s talent code when available, or a list of your talent ranks.
+
 ## [0.15.2] - 2026-11-15
 
 - “Why is this settings input box not inputtable?” Excellent question. You can now type values beside settings sliders.
