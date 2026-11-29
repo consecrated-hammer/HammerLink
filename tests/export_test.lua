@@ -1,4 +1,5 @@
 local namespace = {}
+namespace.PREFIX = "HL1:"
 local exportOptions = { equipment = true, bagItems = true, currentSpellbook = true, talents = true, vault = true, currencyCaps = true, currencies = true, reputations = true, decorInventory = true, questLog = true, professionRecipes = true }
 namespace.GetExportOptions = function() return exportOptions end
 namespace.IsExportEnabled = function(category) return exportOptions[category] ~= false end
@@ -182,7 +183,7 @@ local savedGetAverageItemLevel = GetAverageItemLevel
 local savedGetBuildInfo = GetBuildInfo
 GetSpecialization = nil
 GetAverageItemLevel = nil
-GetBuildInfo = function() return "1.60.1", "69893", "September 18 2026", 16001 end
+GetBuildInfo = function() return "1.60.1", "71139", "November 2026", 16001 end
 local foreverSnapshot = namespace.BuildSnapshot()
 assert(foreverSnapshot.character.specID == nil, "expected missing Forever specialization API to be omitted")
 assert(foreverSnapshot.character.equippedItemLevel == nil and foreverSnapshot.character.overallItemLevel == nil,
@@ -198,9 +199,96 @@ assert(not foreverReport:find("Great Vault", 1, true) and not foreverReport:find
     "expected unsupported Forever categories to be absent from the report")
 assert(not foreverReport:find("Equipped item level", 1, true) and not foreverReport:find("Overall item level", 1, true),
     "expected placeholder Forever item levels to be absent from the report")
+
+local activeGroup, nativeCode, hasRanks = 2, "FOREVER-NATIVE-CODE", true
+C_SpecializationInfo = {
+    GetActiveSpecGroup = function() return activeGroup end,
+    GetCombatConfigIDForSpecGroup = function(group)
+        assert(group == activeGroup, "expected the active group, including when secondary is active")
+        return 40 + group
+    end,
+}
+C_ClassTalents = { GetActiveConfigID = function() return 99 end }
+C_Traits = {
+    GenerateImportString = function(configID)
+        assert(configID == 40 + activeGroup, "must not use Retail's active config on Forever")
+        return nativeCode
+    end,
+    GetConfigInfo = function(configID)
+        assert(configID == 40 + activeGroup)
+        return { treeIDs = { 100 } }
+    end,
+    GetTreeNodes = function(treeID)
+        assert(treeID == 100)
+        return { 10, 20 }
+    end,
+    GetNodeInfo = function(configID, nodeID)
+        assert(configID == 40 + activeGroup)
+        if nodeID == 10 and hasRanks then
+            return { activeRank = configID - 39, currentRank = 5, activeEntry = { entryID = 23 } }
+        end
+        return { activeRank = 0, currentRank = 1 }
+    end,
+    GetEntryInfo = function(configID, entryID)
+        assert(configID == 40 + activeGroup and entryID == 23)
+        return { definitionID = 80 }
+    end,
+    GetDefinitionInfo = function(definitionID)
+        assert(definitionID == 80)
+        return { overrideName = "Test Hunter Talent", spellID = 19552 }
+    end,
+}
+local nativeTalents = namespace.BuildSnapshot()
+assert(nativeTalents.talents.importString == nativeCode, "Forever must try the client generator without GetSpecialization")
+assert(namespace.BuildAIReport(nativeTalents):find(nativeCode, 1, true))
+
+nativeCode = ""
+local rankedTalents = namespace.BuildSnapshot()
+local rankedInfo = namespace.GetExportCategoryInfo(rankedTalents, "talents")
+assert(not rankedInfo.unavailable and rankedInfo.count == 1)
+assert(rankedTalents.talents.activeSpecGroup == 2 and #rankedTalents.talents.entries == 1)
+assert(rankedTalents.talents.entries[1].rank == 3 and rankedTalents.talents.entries[1].nodeID == 10)
+assert(namespace.BuildAIReport(rankedTalents):find("Test Hunter Talent (rank 3, spell ID 19552)", 1, true))
+local rankedCode = namespace.BuildExport(rankedTalents)
+assert(rankedCode:find('"talents":{"activeSpecGroup":2,"entries":[', 1, true)
+    and rankedCode:find('"entryID":23', 1, true), "expected structured Forever talents in HL1")
+assert(namespace.SelectSnapshot(rankedTalents, { talents = false }).talents == nil)
+
+activeGroup = 1
+C_Traits.GenerateImportString = function() error("import strings unavailable") end
+assert(namespace.BuildSnapshot().talents.entries[1].rank == 2, "refresh should read the newly active group")
+hasRanks = false
+local zeroTalents = namespace.BuildSnapshot()
+assert(not namespace.GetExportCategoryInfo(zeroTalents, "talents").unavailable and #zeroTalents.talents.entries == 0)
+assert(namespace.BuildAIReport(zeroTalents):find("No active talent ranks.", 1, true))
+assert(namespace.BuildExport(zeroTalents):find('"talents":{"activeSpecGroup":1,"entries":[]}', 1, true))
+local getNodeInfo = C_Traits.GetNodeInfo
+hasRanks = true
+C_Traits.GetNodeInfo = function(configID, nodeID)
+    if nodeID == 20 then error("unreadable talent node") end
+    return getNodeInfo(configID, nodeID)
+end
+C_Traits.GetEntryInfo = function() return {} end
+C_Traits.GetDefinitionInfo = function() error("entry has no definition") end
+local partialTalents = namespace.BuildSnapshot()
+assert(partialTalents.talents.partial and #partialTalents.talents.entries == 1)
+assert(namespace.BuildAIReport(partialTalents):find("Talent 23 (rank 2)", 1, true))
+assert(namespace.BuildAIReport(partialTalents):find("Some talent ranks could not be read.", 1, true))
+hasRanks = false
+assert(namespace.BuildSnapshot().talents == nil, "an incomplete read with no ranks cannot establish an empty build")
+C_Traits.GetTreeNodes = function() return true end
+local missingTalents = namespace.BuildSnapshot()
+assert(missingTalents.exportOptions.talents and missingTalents.talents == nil)
+assert(namespace.GetExportCategoryInfo(missingTalents, "talents").unavailable)
+
 GetSpecialization = savedGetSpecialization
 GetAverageItemLevel = savedGetAverageItemLevel
 GetBuildInfo = savedGetBuildInfo
+GetSpecialization = function() return 1 end
+C_Traits.GenerateImportString = function(configID) return configID == 99 and "RETAIL-NATIVE-CODE" end
+assert(namespace.BuildSnapshot().talents.importString == "RETAIL-NATIVE-CODE")
+GetSpecialization = savedGetSpecialization
+C_Traits, C_ClassTalents, C_SpecializationInfo = nil, nil, nil
 
 assert(#snapshot.equipment == 1, "expected equipped item export to remain intact")
 assert(#snapshot.bagEquipment == 3, "expected every occupied bag slot")
@@ -375,7 +463,6 @@ assert(unknownReport:find("uncached professions are unknown", 1, true), "expecte
 -- Exercise the optional collector through both serialization paths.
 function CreateFrame() return { RegisterEvent = function() end, SetScript = function() end } end
 namespace.db = { achievementOptions = { scope = "dungeons" } }
-namespace.PREFIX = "HL1:"
 function GetCategoryList() return { 168, 900 } end
 function GetCategoryInfo(id) if id == 168 then return "Dungeons & Raids", -1 end return "Test raids", 168 end
 function GetCategoryNumAchievements(id) return id == 900 and 1 or 0 end

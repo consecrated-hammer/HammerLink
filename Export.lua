@@ -252,13 +252,89 @@ local function bagEquipment()
     return result
 end
 
+local function readTalentValue(value, kind)
+    if not (issecretvalue and issecretvalue(value)) and type(value) == kind then return value end
+end
+
+local function callTalentAPI(kind, api, ...)
+    if not api then return nil end
+    local ok, result = pcall(api, ...)
+    if ok then return readTalentValue(result, kind) end
+end
+
+local function foreverTalentEntry(configID, node, treeID, nodeID, rank)
+    local activeEntry = readTalentValue(node.activeEntry, "table")
+    local entryID = activeEntry and readTalentValue(activeEntry.entryID, "number")
+    local entryIDs = readTalentValue(node.entryIDsWithCommittedRanks, "table")
+    if not entryID and entryIDs and #entryIDs == 1 then
+        entryID = readTalentValue(entryIDs[1], "number")
+    end
+    entryIDs = readTalentValue(node.entryIDs, "table")
+    if not entryID and entryIDs and #entryIDs == 1 then
+        entryID = readTalentValue(entryIDs[1], "number")
+    end
+    if not entryID then return nil end
+    local entry = callTalentAPI("table", C_Traits.GetEntryInfo, configID, entryID)
+    local definitionID = entry and readTalentValue(entry.definitionID, "number")
+    local definition = definitionID and callTalentAPI("table", C_Traits.GetDefinitionInfo, definitionID)
+    local spellID = definition and readTalentValue(definition.spellID, "number")
+    local name = definition and readTalentValue(definition.overrideName, "string")
+    if (not name or name == "") and spellID and C_Spell then
+        name = callTalentAPI("string", C_Spell.GetSpellName, spellID)
+    end
+    return {
+        treeID = treeID, nodeID = nodeID, entryID = entryID,
+        rank = rank, spellID = spellID, name = name ~= "" and name or nil,
+    }
+end
+
+local function foreverTalentRanks(configID, activeSpecGroup)
+    local config = callTalentAPI("table", C_Traits.GetConfigInfo, configID)
+    local treeIDs = config and readTalentValue(config.treeIDs, "table")
+    if not treeIDs then return nil end
+    local entries, partial = {}, false
+    local readNodes = 0
+    for _, treeID in ipairs(treeIDs) do
+        local nodeIDs = readTalentValue(treeID, "number") and callTalentAPI("table", C_Traits.GetTreeNodes, treeID)
+        if not nodeIDs or #nodeIDs == 0 then partial = true end
+        for _, nodeID in ipairs(nodeIDs or {}) do
+            local node = readTalentValue(nodeID, "number") and callTalentAPI("table", C_Traits.GetNodeInfo, configID, nodeID)
+            local rank = node and readTalentValue(node.activeRank, "number")
+            if rank == 0 then
+                readNodes = readNodes + 1
+            elseif rank and rank > 0 then
+                local entry = foreverTalentEntry(configID, node, treeID, nodeID, rank)
+                if entry then
+                    entries[#entries + 1] = entry
+                    readNodes = readNodes + 1
+                else
+                    partial = true
+                end
+            else
+                partial = true
+            end
+        end
+    end
+    if readNodes == 0 or (partial and #entries == 0) then return nil end
+    return { activeSpecGroup = activeSpecGroup, entries = entries, partial = partial or nil }
+end
+
 local function talentExport()
-    local specIndex = GetSpecialization and GetSpecialization() or nil
-    if not specIndex or not C_ClassTalents or not C_Traits then return nil end
-    local configID = C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
-    if not configID then return nil end
-    local ok, importString = pcall(C_Traits.GenerateImportString, configID)
-    return ok and importString or nil
+    if not C_Traits then return nil end
+    local configID, activeSpecGroup
+    if ns.IsForeverClient() then
+        -- Match the Forever talent window's active group independently of its displayed tab.
+        local spec = C_SpecializationInfo
+        activeSpecGroup = spec and callTalentAPI("number", spec.GetActiveSpecGroup)
+        if not activeSpecGroup or activeSpecGroup < 1 then return nil end
+        configID = callTalentAPI("number", spec.GetCombatConfigIDForSpecGroup, activeSpecGroup)
+    elseif callTalentAPI("number", GetSpecialization) and C_ClassTalents then
+        configID = callTalentAPI("number", C_ClassTalents.GetActiveConfigID)
+    end
+    if not configID or configID < 1 then return nil end
+    local importString = callTalentAPI("string", C_Traits.GenerateImportString, configID)
+    if importString and importString:find("%S") then return { importString = importString } end
+    if activeSpecGroup then return foreverTalentRanks(configID, activeSpecGroup) end
 end
 
 local function currentSpellbook()
@@ -654,11 +730,7 @@ function ns.BuildSnapshot(options)
     end
     if selected.currentSpellbook then snapshot.currentSpellbook = currentSpellbook() end
     if selected.talents then
-        local importString = talentExport()
-        -- Lua cannot distinguish an empty object from an empty array while
-        -- encoding. Omit unavailable talent data so the HL1 JSON remains
-        -- schema-valid rather than serialising talents as [].
-        if importString then snapshot.talents = { importString = importString } end
+        snapshot.talents = talentExport()
     end
     if selected.vault then snapshot.vault = vault() end
     if selected.currencyCaps then snapshot.currencyCaps = currencyCaps() end
@@ -709,6 +781,12 @@ local function countRecipes(professionRecipes)
     return total
 end
 
+local function countTalents(talents)
+    if not talents then return 0 end
+    if talents.importString then return 1 end
+    return #(talents.entries or {})
+end
+
 function ns.FormatExportSummary(snapshot)
     local options = snapshot.exportOptions or {}
     local parts = {}
@@ -730,7 +808,7 @@ function ns.FormatExportSummary(snapshot)
     end
     local spellbook = snapshot.currentSpellbook
     add("current spells", options.currentSpellbook, spellbook and #(spellbook.spells or {}) or 0, spellbook and spellbook.available == false)
-    add("talents", options.talents, snapshot.talents and snapshot.talents.importString and 1 or 0)
+    add("talents", options.talents, countTalents(snapshot.talents), not snapshot.talents)
     add("Vault activities", options.vault, snapshot.vault and #(snapshot.vault.activities or {}) or 0)
     add("currency caps", options.currencyCaps, #(snapshot.currencyCaps or {}))
     local currentCurrencies = snapshot.currencies
@@ -838,7 +916,7 @@ local function categoryCount(snapshot, category)
     if category == "equipment" then return #(snapshot.equipment or {}) end
     if category == "bagItems" then return #(snapshot.bagEquipment or {}) end
     if category == "currentSpellbook" then return snapshot.currentSpellbook and #(snapshot.currentSpellbook.spells or {}) or 0 end
-    if category == "talents" then return snapshot.talents and snapshot.talents.importString and 1 or 0 end
+    if category == "talents" then return countTalents(snapshot.talents) end
     if category == "vault" then return snapshot.vault and #(snapshot.vault.activities or {}) or 0 end
     if category == "currencyCaps" then return #(snapshot.currencyCaps or {}) end
     if category == "currencies" then return snapshot.currencies and #(snapshot.currencies.entries or {}) or 0 end
@@ -857,7 +935,7 @@ local function categoryUnavailable(snapshot, category)
     local value = snapshot[field]
     if STORAGE_CATEGORIES[category] then return not value or value.available == false end
     if category == "achievements" or category == "questHistory" then return not value or value.available == false end
-    if category == "talents" then return not (value and value.importString) end
+    if category == "talents" then return not (value and (value.importString or value.entries)) end
     if category == "vault" then
         return not (value and (value.currentPeriod ~= nil or value.hasAvailableRewards ~= nil
             or value.hasGeneratedRewards ~= nil or value.dungeonRuns or #(value.activities or {}) > 0))
@@ -871,7 +949,7 @@ end
 local function unavailableReason(snapshot, category)
     local value = snapshot[CATEGORY_FIELDS[category]]
     if value and value.reason then return plain(value.reason) end
-    if category == "talents" then return "The active talent import string was not available from the client." end
+    if category == "talents" then return "The active talents were not available from the client." end
     if category == "currentSpellbook" then return "The current character spellbook was not available from the client." end
     if category == "currencies" then return "The current currency list was not available from the client." end
     if category == "reputations" then return "The current reputation list was not available from the client." end
@@ -989,9 +1067,24 @@ function buildSection(snapshot, category)
                 .. (#properties > 0 and "; " .. table.concat(properties, "; ") or "") .. ")")
         end
     elseif category == "talents" then
-        append(lines, "```text")
-        append(lines, plain(snapshot.talents.importString))
-        append(lines, "```")
+        local talents = snapshot.talents
+        if talents.importString then
+            append(lines, "```text")
+            append(lines, plain(talents.importString))
+            append(lines, "```")
+        else
+            append(lines, "_Active Forever talent group " .. talents.activeSpecGroup .. " (rank list)._")
+            if talents.partial then
+                append(lines, "- Some talent ranks could not be read.")
+            elseif #talents.entries == 0 then
+                append(lines, "- No active talent ranks.")
+            end
+            for _, entry in ipairs(talents.entries) do
+                local name = entry.name or ("Talent " .. entry.entryID)
+                local spell = entry.spellID and (", spell ID " .. entry.spellID) or ""
+                append(lines, "- " .. plain(name) .. " (rank " .. entry.rank .. spell .. ")")
+            end
+        end
     elseif category == "vault" then
         local value = snapshot.vault or {}
         append(lines, "- Current reward period: " .. tostring(boolText(value.currentPeriod) or "unknown"))

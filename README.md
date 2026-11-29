@@ -67,7 +67,7 @@ Every Consecrated Hammer addon also has `help`, `version`, `about`, `debug`, `st
 | Guild bank | Saved contents of viewable tabs, labelled as shared guild storage |
 | Void storage | Saved contents on clients that still provide it |
 | Current spellbook | Spell IDs, skill lines, passive and off-spec flags, and flyouts |
-| Active talents | The talent import string |
+| Active talents | The talent import string when available. WoW Forever falls back to the active talent group's ranks. |
 | Great Vault | Activities, thresholds, progress, tiers and generated rewards |
 | Currency caps and currencies | Current amounts, plus weekly and seasonal cap progress |
 | Current reputations | Visible faction standings and progress |

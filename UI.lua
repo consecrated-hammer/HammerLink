@@ -350,7 +350,7 @@ local exportCategories = {
     { key = "currentSpellbook", title = "Current spellbook", icon = "Interface\\Icons\\INV_Misc_Book_09",
         summary = "General, class and spec spells", detail = "General, class and active-specialisation spells currently exposed by the client." },
     { key = "talents", title = "Active talents", icon = "Interface\\Icons\\INV_Misc_Book_11",
-        summary = "Active talent import string", detail = "The active talent import string when the client exposes it." },
+        summary = "Active build", detail = "The active talent import string when available, or the active talent ranks on WoW Forever." },
     { key = "vault", title = "Great Vault", icon = "Interface\\Icons\\INV_Misc_TreasureChest04b",
         summary = "Progress and rewards", detail = "Exact current in-game Vault progress and generated rewards." },
     { key = "currencyCaps", title = "Currency caps", icon = "Interface\\Icons\\INV_Misc_Coin_01",
