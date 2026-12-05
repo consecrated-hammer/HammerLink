@@ -933,7 +933,6 @@ local function createChooserDialog()
             local checked = not toggle:GetChecked()
             toggle:SetChecked(checked)
             ns.db.options[category.key] = checked
-            if ns.AutomaticSnapshotChoicesChanged then ns.AutomaticSnapshotChoicesChanged(category.key) end
             if category.key == "achievements" then
                 collectAchievements(f)
                 if checked then
@@ -1025,7 +1024,6 @@ local function createChooserDialog()
         if f.generating or f.pickingAchievements then return end
         f.errorMessage, f.noticeMessage = nil, "All export categories enabled."
         for _, category in ipairs(f.categories) do ns.db.options[category.key] = true end
-        if ns.AutomaticSnapshotChoicesChanged then ns.AutomaticSnapshotChoicesChanged() end
         collectAchievements(f)
         collectQuestHistory(f)
         refreshChooser(f)

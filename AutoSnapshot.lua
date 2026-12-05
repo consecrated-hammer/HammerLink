@@ -3,11 +3,54 @@ if not ns.IsForeverClient() then return end
 
 local REFRESH_INTERVAL = 30
 local MAX_CHARACTERS = 8
+local MAX_REPORT_BYTES = 2 * 1024 * 1024
 local queued, exporting, announce, reportedFailure
 local nextCapture = 0
 
+function ns.InitializeAutomaticExportOptions()
+    if type(ns.db.automaticExportOptions) == "table" then return end
+    local manual = ns.GetExportOptions()
+    ns.db.automaticExportOptions = {}
+    for _, category in ipairs(ns.GetAutomaticExportCategories()) do
+        ns.db.automaticExportOptions[category.key] = manual[category.key] ~= false
+    end
+end
+
+function ns.GetAutomaticExportFormat()
+    local format = ns.db.automaticExportFormat
+    if format == "report" or format == "both" then return format end
+    return "compact"
+end
+
 function ns.IsAutomaticSnapshotEnabled()
     return ns.IsForeverClient() and ns.db and ns.db.automaticSnapshot == true
+end
+
+function ns.GetLatestAutomaticReport()
+    local guid = UnitGUID("player")
+    if (issecretvalue and issecretvalue(guid)) or not guid then return end
+    local report = ns.db.automaticReport
+    if report and report.guid == guid then return report.text end
+end
+
+local function saveCapture(guid, code, report)
+    if code then
+        ns.db.automaticSnapshots = ns.db.automaticSnapshots or {}
+    end
+    if ns.db.automaticSnapshots then ns.db.automaticSnapshots[guid] = code end
+    -- A readable report is larger than an import code. Only keep the latest.
+    ns.db.automaticReport = report and { guid = guid, text = report } or nil
+    if code then
+        local order = ns.db.automaticSnapshotOrder or {}
+        ns.db.automaticSnapshotOrder = order
+        for index, previous in ipairs(order) do
+            if previous == guid then table.remove(order, index) break end
+        end
+        order[#order + 1] = guid
+        if #order > MAX_CHARACTERS then ns.db.automaticSnapshots[table.remove(order, 1)] = nil end
+    end
+    if announce then print("HammerLink: Snapshot ready. Reload or log out to save it.") end
+    announce, reportedFailure = false, false
 end
 
 local function queueSnapshot(delay, retries)
@@ -26,17 +69,31 @@ local function queueSnapshot(delay, retries)
             return
         end
         nextCapture = GetTime() + REFRESH_INTERVAL
-        local options = {}
-        for category, enabled in pairs(ns.GetExportOptions()) do options[category] = enabled end
-        -- The manual chooser has separate, interactive collectors for these.
-        options.achievements, options.questHistory = false, false
-        local ok, snapshot = pcall(ns.BuildSnapshot, options)
+        -- Default all sections off. Only explicitly allowed background categories can run.
+        local options = ns.GetAutomaticExportOptions()
+        local ok, snapshot = pcall(ns.BuildSnapshot, options, false)
         if not ok then
             if not reportedFailure then print("HammerLink: Could not collect an automatic snapshot.") end
             reportedFailure = true
             return
         end
         if not snapshot.character.name or not snapshot.character.realm then return end
+        local format = ns.GetAutomaticExportFormat()
+        local report
+        if format ~= "compact" then
+            local reportOK, result = pcall(ns.BuildAIReport, snapshot)
+            if not reportOK or type(result) ~= "string" or #result > MAX_REPORT_BYTES then
+                if not reportedFailure then print("HammerLink: Could not prepare the automatic report. Choose fewer categories.") end
+                reportedFailure = true
+                announce = false
+                return
+            end
+            report = result
+        end
+        if format == "report" then
+            saveCapture(guid, nil, report)
+            return
+        end
         exporting = ns.BuildExportAsync(snapshot, function(code)
             exporting = nil
             if not ns.IsAutomaticSnapshotEnabled() then return end
@@ -46,18 +103,7 @@ local function queueSnapshot(delay, retries)
                 announce = false
                 return
             end
-            reportedFailure = false
-            ns.db.automaticSnapshots = ns.db.automaticSnapshots or {}
-            ns.db.automaticSnapshots[guid] = code
-            local order = ns.db.automaticSnapshotOrder or {}
-            ns.db.automaticSnapshotOrder = order
-            for index, previous in ipairs(order) do
-                if previous == guid then table.remove(order, index) break end
-            end
-            order[#order + 1] = guid
-            if #order > MAX_CHARACTERS then ns.db.automaticSnapshots[table.remove(order, 1)] = nil end
-            if announce then print("HammerLink: Snapshot ready. Reload or log out to save it for sync.") end
-            announce = false
+            saveCapture(guid, code, report)
         end)
     end)
 end
@@ -67,15 +113,30 @@ local function discardPendingSnapshots()
     if exporting then exporting() end
     queued, exporting, reportedFailure = nil, nil, false
     nextCapture = 0
-    ns.db.automaticSnapshots, ns.db.automaticSnapshotOrder = nil, nil
+    ns.db.automaticSnapshots, ns.db.automaticReport, ns.db.automaticSnapshotOrder = nil, nil, nil
 end
 
-function ns.AutomaticSnapshotChoicesChanged(category)
-    if not ns.IsAutomaticSnapshotEnabled() or category == "achievements" or category == "questHistory" then return end
+local function refreshChoices()
+    if not ns.IsAutomaticSnapshotEnabled() then return end
     -- Choices apply to the account. Do not send older, unsynced payloads that
     -- could still include an opt-out category for another character.
     discardPendingSnapshots()
     queueSnapshot(0)
+end
+
+function ns.GetAutomaticExportOptions()
+    ns.InitializeAutomaticExportOptions()
+    return ns.db.automaticExportOptions
+end
+
+function ns.SetAutomaticExportCategory(category, enabled)
+    ns.GetAutomaticExportOptions()[category] = enabled == true
+    refreshChoices()
+end
+
+function ns.SetAutomaticExportFormat(format)
+    ns.db.automaticExportFormat = format
+    refreshChoices()
 end
 
 function ns.SetAutomaticSnapshotEnabled(enabled)

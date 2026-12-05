@@ -62,7 +62,6 @@ end
 function ns.ResetExportOptions()
     ns.db.options = {}
     for category, enabled in pairs(DEFAULT_OPTIONS) do ns.db.options[category] = enabled end
-    if ns.AutomaticSnapshotChoicesChanged then ns.AutomaticSnapshotChoicesChanged() end
 end
 
 function ns.GetExportFormat()
@@ -387,6 +386,7 @@ frame:SetScript("OnEvent", function(_, event, loadedName)
         for category, enabled in pairs(DEFAULT_OPTIONS) do
             if ns.db.options[category] == nil then ns.db.options[category] = enabled end
         end
+        if ns.InitializeAutomaticExportOptions then ns.InitializeAutomaticExportOptions() end
         ns.db.windowOpacity = windowOpacity(ns.db.windowOpacity) or DEFAULT_WINDOW_OPACITY
         ns.HammerCore:Start()
     elseif event == "PLAYER_LOGIN" then

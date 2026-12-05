@@ -699,18 +699,29 @@ local CATEGORY_TITLES = {
     achievements = "Achievements",
 }
 
-local function selectedOptions(options)
+function ns.GetAutomaticExportCategories()
+    local categories = {}
+    for _, key in ipairs(CATEGORY_ORDER) do
+        if key ~= "achievements" and key ~= "questHistory" and ns.IsExportSupported(key) then
+            categories[#categories + 1] = { key = key, title = CATEGORY_TITLES[key] }
+        end
+    end
+    return categories
+end
+
+local function selectedOptions(options, defaultEnabled)
     local selected = {}
     options = options or ns.GetExportOptions()
     for _, category in ipairs(CATEGORY_ORDER) do
-        selected[category] = ns.IsExportSupported(category) and options[category] ~= false
+        selected[category] = ns.IsExportSupported(category)
+            and (options[category] == true or (defaultEnabled ~= false and options[category] ~= false))
         if category == "achievements" or category == "questHistory" then selected[category] = options[category] == true end
     end
     return selected
 end
 
-function ns.BuildSnapshot(options)
-    local selected = selectedOptions(options)
+function ns.BuildSnapshot(options, defaultEnabled)
+    local selected = selectedOptions(options, defaultEnabled)
     local snapshot = {
         format = 3,
         addonVersion = ns.GetMetadata and ns.GetMetadata("Version") or ns.VERSION,
