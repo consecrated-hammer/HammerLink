@@ -62,6 +62,7 @@ end
 function ns.ResetExportOptions()
     ns.db.options = {}
     for category, enabled in pairs(DEFAULT_OPTIONS) do ns.db.options[category] = enabled end
+    if ns.AutomaticSnapshotChoicesChanged then ns.AutomaticSnapshotChoicesChanged() end
 end
 
 function ns.GetExportFormat()

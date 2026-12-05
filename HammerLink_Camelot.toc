@@ -28,6 +28,7 @@ Achievements.lua
 QuestHistory.lua
 Storage.lua
 Export.lua
+AutoSnapshot.lua
 UI.lua
 Options.lua
 Diagnostics.lua

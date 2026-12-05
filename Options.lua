@@ -13,6 +13,11 @@ HC.Settings:NewPage({ name = "Export", columns = 1, description = "Saved export 
         function() return ns.GetExportFormat() end,
         function(value) ns.SetExportFormat(value) end, nil, 150, 240)
     _, y = UI.Text(panel, "Format is shared with the chooser and minimap menu. Category choices are saved in the chooser.", y)
+    if ns.SetAutomaticSnapshotEnabled then
+        _, y = UI.Check(panel, "Automatic snapshots",
+            "Prepare snapshots in the background. Reload or log out to save the last completed snapshot for your own sync. Uses your export category choices, apart from achievements and completed quest history.", y,
+            ns.IsAutomaticSnapshotEnabled, ns.SetAutomaticSnapshotEnabled)
+    end
     _, y = UI.ActionButton(panel, y, "Open export chooser", function()
         HC.Settings:Hide()
         ns.ShowExport()
