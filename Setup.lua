@@ -38,6 +38,9 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a link to that settings page.
 local WHATS_NEW = {
+    { version = "1.1.0", date = "2026-12-06", items = {
+        { title = "Your bags can do their own paperwork", text = "On WoW Forever, opt in to automated exports and choose your data and format. Reload or log out to save the latest export for your sync setup.", kind = "new", page = "Export" },
+    } },
     { version = "1.0.0", date = "2026-11-30", items = {
         { title = "Talents show up for roll call", text = "WoW Forever now exports your active build in both formats. You’ll get the game’s talent code when available, or a list of your talent ranks.", kind = "fix", page = "Export" },
     } },

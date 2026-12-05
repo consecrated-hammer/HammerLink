@@ -17,7 +17,7 @@ HammerLink exports your character's live data from the game, either as a readabl
 - **Two formats.** The Readable report is structured Markdown with names, IDs and clearly labelled gaps. The `HL1:` snapshot is compact and versioned for importers.
 - **Pick what goes in.** The export chooser shows a live count for each category and the total size. Your picks and format are remembered, and big reports get a size warning (it never blocks the export).
 - **Honest about gaps.** The report keeps "you left it out", "the game didn't provide it" and "there's nothing there" separate, so an unopened profession isn't read as having no recipes.
-- **Nothing leaves your PC.** HammerLink makes no network requests. You copy the export yourself.
+- **You control sharing.** HammerLink makes no network requests. Copy an export yourself or use your own file sync with automated exports on WoW Forever.
 
 ## Getting started
 
@@ -45,6 +45,17 @@ The compact-code copy window selects the full export automatically. Click the
 text to select it again, then press Ctrl+C. The field is read-only so an
 accidental keypress can't change the code. Large exports show a labelled
 preview while Ctrl+C still copies the complete export.
+
+## Automated exports on WoW Forever
+
+Open **Export > Automated Exports** in HammerLink settings to opt in. Choose
+the categories and select **Import code**, **Readable report**, or **Both**.
+These choices are separate from manual exports. Use **Copy latest report** to
+copy the most recent readable report for the character you're playing.
+
+HammerLink prepares exports during play. WoW writes the most recent completed
+export to SavedVariables on reload or logout. To import automatically into an
+external service, set up your own file sync and importer for the `HL1:` code.
 
 ## Commands
 

@@ -2,8 +2,8 @@
 ## Title: HammerLink (WoW Forever)
 ## Notes: Export selected character data, including gear, quests and achievements, for Consecrated Hammer or your favourite chatbot.
 ## Author: consecrated-hammer
-## Version: 1.0.0
-## X-ReleaseDate: 2026-11-30
+## Version: 1.1.0
+## X-ReleaseDate: 2026-12-06
 ## Category-enUS: Data Export
 ## SavedVariables: HammerLinkDB
 ## LoadSavedVariablesFirst: 1
@@ -17,7 +17,7 @@
 
 # Camelot uses the Mainline API family and Retail-style addon restrictions. Use the
 # normal exporter rather than fabricating a parallel Classic-only data contract.
-# Each client API remains runtime-checked; no Forever HL1 upload is authorized.
+# Each client API remains runtime-checked.
 Libs\LibStub\LibStub.lua
 Libs\LibDeflate\LibDeflate.lua
 Libs\HammerCore\HammerCore.xml

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
+- **Your bags can do their own paperwork.** On WoW Forever, open **Export > Automated Exports** to opt in, pick your data, and choose an import code, a readable report, or both. Reload or log out to save the latest export for your own sync setup.
+
 ## [1.0.0] - 2026-11-30
 
 - **Talents show up for roll call.** WoW Forever now exports your active build in both formats. You’ll get the game’s talent code when available, or a list of your talent ranks.
