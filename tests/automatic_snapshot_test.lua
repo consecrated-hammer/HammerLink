@@ -77,3 +77,43 @@ ns.InitializeAutomaticExportOptions()
 assert(ns.GetAutomaticExportOptions().equipment == false, "reload preserves independent category choices")
 
 print("HammerLink automated export formats, settings migration and cancellation passed")
+
+ns.db.automaticSnapshot = true
+ns.db.automaticSnapshots = { [guid] = "HL1:legacy" }
+ns.db.automaticSnapshotOrder = { guid }
+ns.db.automaticReport = { guid = guid, text = "Legacy report" }
+assert(loadfile("data/HammerLink_Exports/Exports.lua"))()
+assert(loadfile("AutoSnapshot.lua"))("HammerLink", ns)
+ns.InitializeAutomaticExportOptions()
+assert(ns.IsAutomaticSnapshotEnabled() and ns.GetAutomaticExportOptions().equipment == false)
+assert(HammerLinkExportsDB.automaticSnapshots[guid] == "HL1:legacy")
+assert(HammerLinkExportsDB.automaticSnapshotOrder[1] == guid)
+assert(ns.GetLatestAutomaticReport() == "Legacy report")
+assert(not ns.db.automaticSnapshots and not ns.db.automaticReport and not ns.db.automaticSnapshotOrder)
+
+ns.SetAutomaticExportFormat("compact")
+advance(0)
+pendingCode("HL1:dedicated")
+assert(HammerLinkExportsDB.automaticSnapshots[guid] == "HL1:dedicated" and not ns.db.automaticSnapshots)
+local companion = HammerLinkExportsDB
+HammerLinkExportsDB = nil
+assert(loadfile("AutoSnapshot.lua"))("HammerLink", ns)
+ns.InitializeAutomaticExportOptions()
+ns.SetAutomaticSnapshotEnabled(true)
+advance(0)
+pendingCode("HL1:newer-legacy")
+assert(ns.db.automaticExportStorage == "legacy")
+HammerLinkExportsDB = companion
+assert(loadfile("AutoSnapshot.lua"))("HammerLink", ns)
+ns.InitializeAutomaticExportOptions()
+assert(HammerLinkExportsDB.automaticSnapshots[guid] == "HL1:newer-legacy")
+
+HammerLinkExportsDB = nil
+assert(loadfile("AutoSnapshot.lua"))("HammerLink", ns)
+ns.InitializeAutomaticExportOptions()
+ns.SetAutomaticSnapshotEnabled(false)
+HammerLinkExportsDB = companion
+assert(loadfile("AutoSnapshot.lua"))("HammerLink", ns)
+ns.InitializeAutomaticExportOptions()
+assert(not HammerLinkExportsDB.automaticSnapshots and not ns.GetLatestAutomaticReport())
+print("HammerLink dedicated file migration, writes and cleanup passed")

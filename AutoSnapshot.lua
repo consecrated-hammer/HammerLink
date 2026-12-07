@@ -6,8 +6,21 @@ local MAX_CHARACTERS = 8
 local MAX_REPORT_BYTES = 2 * 1024 * 1024
 local queued, exporting, announce, reportedFailure
 local nextCapture = 0
+local exportStore
 
 function ns.InitializeAutomaticExportOptions()
+    if not exportStore then
+        exportStore = type(HammerLinkExportsDB) == "table" and HammerLinkExportsDB or ns.db
+        if exportStore ~= ns.db then
+            local legacyIsCurrent = ns.db.automaticExportStorage == "legacy"
+                or ns.db.automaticSnapshots ~= nil or ns.db.automaticReport ~= nil
+            for _, key in ipairs({ "automaticSnapshots", "automaticSnapshotOrder", "automaticReport" }) do
+                if legacyIsCurrent then exportStore[key] = ns.db[key] end
+                ns.db[key] = nil
+            end
+            ns.db.automaticExportStorage = "companion"
+        end
+    end
     if type(ns.db.automaticExportOptions) == "table" then return end
     local manual = ns.GetExportOptions()
     ns.db.automaticExportOptions = {}
@@ -29,25 +42,26 @@ end
 function ns.GetLatestAutomaticReport()
     local guid = UnitGUID("player")
     if (issecretvalue and issecretvalue(guid)) or not guid then return end
-    local report = ns.db.automaticReport
+    local report = exportStore.automaticReport
     if report and report.guid == guid then return report.text end
 end
 
 local function saveCapture(guid, code, report)
+    if exportStore == ns.db then ns.db.automaticExportStorage = "legacy" end
     if code then
-        ns.db.automaticSnapshots = ns.db.automaticSnapshots or {}
+        exportStore.automaticSnapshots = exportStore.automaticSnapshots or {}
     end
-    if ns.db.automaticSnapshots then ns.db.automaticSnapshots[guid] = code end
+    if exportStore.automaticSnapshots then exportStore.automaticSnapshots[guid] = code end
     -- A readable report is larger than an import code. Only keep the latest.
-    ns.db.automaticReport = report and { guid = guid, text = report } or nil
+    exportStore.automaticReport = report and { guid = guid, text = report } or nil
     if code then
-        local order = ns.db.automaticSnapshotOrder or {}
-        ns.db.automaticSnapshotOrder = order
+        local order = exportStore.automaticSnapshotOrder or {}
+        exportStore.automaticSnapshotOrder = order
         for index, previous in ipairs(order) do
             if previous == guid then table.remove(order, index) break end
         end
         order[#order + 1] = guid
-        if #order > MAX_CHARACTERS then ns.db.automaticSnapshots[table.remove(order, 1)] = nil end
+        if #order > MAX_CHARACTERS then exportStore.automaticSnapshots[table.remove(order, 1)] = nil end
     end
     if announce then print("HammerLink: Snapshot ready. Reload or log out to save it.") end
     announce, reportedFailure = false, false
@@ -113,7 +127,8 @@ local function discardPendingSnapshots()
     if exporting then exporting() end
     queued, exporting, reportedFailure = nil, nil, false
     nextCapture = 0
-    ns.db.automaticSnapshots, ns.db.automaticReport, ns.db.automaticSnapshotOrder = nil, nil, nil
+    exportStore.automaticSnapshots, exportStore.automaticReport, exportStore.automaticSnapshotOrder = nil, nil, nil
+    if exportStore == ns.db then ns.db.automaticExportStorage = "legacy" end
 end
 
 local function refreshChoices()

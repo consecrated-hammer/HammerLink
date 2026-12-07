@@ -41,7 +41,7 @@ end
 local function buildAutomatic(panel, y)
     local _
     _, y = UI.Check(panel, "Enable automated exports",
-        "Prepare exports in the background. Reload or log out to save the latest completed export.", y,
+        "With HammerLink Exports enabled, reload or log out to write HammerLink_Exports.lua in your account's SavedVariables folder.", y,
         ns.IsAutomaticSnapshotEnabled, ns.SetAutomaticSnapshotEnabled)
     _, y = UI.Dropdown(panel, "Automatic export format", "WoW Site imports the import code. Readable reports can be copied below.", y,
         { "compact", "report", "both" }, { "Import code", "Readable report", "Both" },

@@ -1,6 +1,9 @@
 package-as: HammerLink
 enable-nolib-creation: no
 
+move-folders:
+  HammerLink/data/HammerLink_Exports: HammerLink_Exports
+
 manual-changelog:
   filename: RELEASE_NOTES.md
   markup-type: markdown

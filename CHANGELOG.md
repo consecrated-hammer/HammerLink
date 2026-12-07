@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- On WoW Forever, the included HammerLink Exports companion saves automated exports in `SavedVariables/HammerLink_Exports.lua`. If you sync or import the file yourself, point that setup at the new file.
+
 ## [1.1.0] - 2026-12-06
 
 - **Your bags can do their own paperwork.** On WoW Forever, open **Export > Automated Exports** to opt in, pick your data, and choose an import code, a readable report, or both. Reload or log out to save the latest export for your own sync setup.

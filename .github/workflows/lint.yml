@@ -32,3 +32,5 @@ jobs:
         run: python3 hammercore/tools/check.py addon
       - name: Each TOC loads exactly the addon's Lua files
         run: python3 hammercore/tools/toc_check.py addon
+      - name: Check the automated exports companion TOC
+        run: python3 hammercore/tools/toc_check.py addon/data/HammerLink_Exports

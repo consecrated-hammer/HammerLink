@@ -54,8 +54,11 @@ These choices are separate from manual exports. Use **Copy latest report** to
 copy the most recent readable report for the character you're playing.
 
 HammerLink prepares exports during play. WoW writes the most recent completed
-export to SavedVariables on reload or logout. To import automatically into an
-external service, set up your own file sync and importer for the `HL1:` code.
+export to `WTF/Account/<account>/SavedVariables/HammerLink_Exports.lua` on reload
+or logout. The included **HammerLink Exports** companion provides that file.
+With the companion disabled, exports are saved in `HammerLink.lua`. To import
+automatically into an external service, point your file sync and importer at
+the `HL1:` code in SavedVariables.
 
 ## Commands
 

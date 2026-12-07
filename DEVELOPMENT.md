@@ -33,6 +33,11 @@ next stage, but keep the separate archive for durable rollback. Restore the
 whole original folder to roll back packaged metadata as well as runtime files.
 Never copy or modify WTF/SavedVariables as part of staging.
 
+The shared staging helper copies the main addon. On Forever, also install
+`data/HammerLink_Exports` as a sibling folder named `HammerLink_Exports` in
+`AddOns`, and stamp its TOC with the development version. The BigWigs
+packager moves this folder alongside HammerLink in the CurseForge ZIP.
+
 Verify runtime bytes and intended TOC stamps, then check Syncthing delivery to
 Mythic separately from local staging. Kevin still needs `/reload`, `/hl version`
 and live checks of layout (Window scale 0.7/1.3), collection, copying and saved
