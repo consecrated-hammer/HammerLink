@@ -38,6 +38,9 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a link to that settings page.
 local WHATS_NEW = {
+    { version = "1.2.1", date = "2026-12-23", items = {
+        { title = "The link holds", text = "HammerLink is ready for Retail 12.1.7, so WoW stops calling it out of date. Your exports carry on as before.", client = "retail", kind = "improved" },
+    } },
     { version = "1.2.0", date = "2026-12-07", items = {
         { title = "Your exports have moved out", text = "With HammerLink Exports enabled on WoW Forever, automated exports go to HammerLink_Exports.lua in SavedVariables. If you sync exports yourself, point your setup at the new file.", kind = "improved", page = "Export" },
     } },

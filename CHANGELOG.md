@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-23
+
+- **The link holds.** HammerLink is ready for Retail 12.1.7, so WoW stops calling it out of date. Your exports carry on as before.
+
 ## [1.2.0] - 2026-12-07
 
 - **Your exports have moved out.** On WoW Forever, keep the included HammerLink Exports companion enabled to save automated exports in `SavedVariables/HammerLink_Exports.lua`. If you sync or import the file yourself, point your setup at the new file.
