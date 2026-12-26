@@ -38,6 +38,12 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a link to that settings page.
 local WHATS_NEW = {
+    { version = "1.3.0", date = "2026-12-27", items = {
+        { title = "Retail bags do their own paperwork too", text = "Automated exports now work on Retail, with currencies, the Great Vault and housing decor. Opt in, pick your data, then reload or log out to save the latest export.", client = "retail", kind = "new", page = "Export" },
+        { title = "Your professions called, they've levelled up", text = "Exports now read your current skill levels without you opening each profession. Recipes still need the window opened.", kind = "improved", page = "Export" },
+        { title = "No currency left behind", text = "Exports now include currencies under collapsed headings, and leave your headings as you had them.", client = "retail", kind = "fix", page = "Export" },
+        { title = "Quieter paperwork", text = "Automated exports spread the work over more frames and wait until you're out of combat.", kind = "improved", page = "Export" },
+    } },
     { version = "1.2.1", date = "2026-12-23", items = {
         { title = "The link holds", text = "HammerLink is ready for Retail 12.1.7, so WoW stops calling it out of date. Your exports carry on as before.", client = "retail", kind = "improved" },
     } },
