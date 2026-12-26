@@ -486,62 +486,73 @@ local function vault()
     return snapshot
 end
 
-local function currencyCaps(checkpoint)
-    local result = {}
-    if not C_CurrencyInfo or not C_CurrencyInfo.GetCurrencyListSize or not C_CurrencyInfo.GetCurrencyListInfo then return result end
-    local ok, size = pcall(C_CurrencyInfo.GetCurrencyListSize)
-    if not ok or type(size) ~= "number" then return result end
-    for index = 1, size do
-        if checkpoint then checkpoint() end
+-- Currencies under a collapsed heading aren't listed, so open each one, read
+-- the list, and close it again. This must finish within one frame: rows move as
+-- headings open, and the currency window shouldn't be seen changing.
+local function currencyIDs()
+    if not C_CurrencyInfo or not C_CurrencyInfo.GetCurrencyListSize or not C_CurrencyInfo.GetCurrencyListInfo
+        or not C_CurrencyInfo.GetCurrencyInfo then
+        return nil, "The Retail currency API is unavailable in this client."
+    end
+    local ids, seen, opened = {}, {}, {}
+    local sizeOK, size = pcall(C_CurrencyInfo.GetCurrencyListSize)
+    if not sizeOK or type(size) ~= "number" then return nil, "The current currency list could not be read." end
+    local index = 1
+    while index <= size and index <= 1024 do
         local listOK, listed = pcall(C_CurrencyInfo.GetCurrencyListInfo, index)
-        local currencyID = listOK and listed and listed.currencyID
-        if currencyID and not listed.isHeader then
-            local infoOK, info = pcall(C_CurrencyInfo.GetCurrencyInfo, currencyID)
-            if infoOK and info and (info.maxQuantity and info.maxQuantity > 0 or info.maxWeeklyQuantity and info.maxWeeklyQuantity > 0 or info.useTotalEarnedForMaxQty) then
-                result[#result + 1] = {
-                    currencyID = currencyID, name = info.name, quantity = info.quantity,
-                    iconFileID = info.iconFileID, maxQuantity = info.maxQuantity,
-                    maxWeeklyQuantity = info.maxWeeklyQuantity,
-                    quantityEarnedThisWeek = info.quantityEarnedThisWeek,
-                    totalEarned = info.totalEarned, canEarnPerWeek = info.canEarnPerWeek,
-                    useTotalEarnedForMaxQty = info.useTotalEarnedForMaxQty,
-                    isAccountWide = info.isAccountWide, isAccountTransferable = info.isAccountTransferable,
-                }
+        if listOK and listed then
+            if listed.isHeader then
+                if listed.isHeaderExpanded == false and C_CurrencyInfo.ExpandCurrencyList
+                    and pcall(C_CurrencyInfo.ExpandCurrencyList, index, true) then
+                    opened[#opened + 1] = index
+                    local grownOK, grown = pcall(C_CurrencyInfo.GetCurrencyListSize)
+                    if grownOK and type(grown) == "number" then size = grown end
+                end
+            elseif type(listed.currencyID) == "number" and not seen[listed.currencyID] then
+                seen[listed.currencyID] = true
+                ids[#ids + 1] = listed.currencyID
             end
+        end
+        index = index + 1
+    end
+    for position = #opened, 1, -1 do pcall(C_CurrencyInfo.ExpandCurrencyList, opened[position], false) end
+    return ids
+end
+
+local function currencyCaps(ids, checkpoint)
+    local result = {}
+    for _, currencyID in ipairs(ids or {}) do
+        if checkpoint then checkpoint() end
+        local infoOK, info = pcall(C_CurrencyInfo.GetCurrencyInfo, currencyID)
+        if infoOK and info and (info.maxQuantity and info.maxQuantity > 0 or info.maxWeeklyQuantity and info.maxWeeklyQuantity > 0 or info.useTotalEarnedForMaxQty) then
+            result[#result + 1] = {
+                currencyID = currencyID, name = info.name, quantity = info.quantity,
+                iconFileID = info.iconFileID, maxQuantity = info.maxQuantity,
+                maxWeeklyQuantity = info.maxWeeklyQuantity,
+                quantityEarnedThisWeek = info.quantityEarnedThisWeek,
+                totalEarned = info.totalEarned, canEarnPerWeek = info.canEarnPerWeek,
+                useTotalEarnedForMaxQty = info.useTotalEarnedForMaxQty,
+                isAccountWide = info.isAccountWide, isAccountTransferable = info.isAccountTransferable,
+            }
         end
     end
     table.sort(result, function(a, b) return (a.name or "") < (b.name or "") end)
     return result
 end
 
-local function currencies(checkpoint)
-    local snapshot = { available = false, capturedAt = time(), entries = {}, truncated = false }
-    if not C_CurrencyInfo or not C_CurrencyInfo.GetCurrencyListSize or not C_CurrencyInfo.GetCurrencyListInfo or not C_CurrencyInfo.GetCurrencyInfo then
-        snapshot.reason = "The Retail currency API is unavailable in this client."
-        return snapshot
-    end
-    local sizeOK, size = pcall(C_CurrencyInfo.GetCurrencyListSize)
-    if not sizeOK or type(size) ~= "number" then
-        snapshot.reason = "The current currency list could not be read."
-        return snapshot
-    end
-    snapshot.available = true
-    local seen, limit = {}, math.min(size, 256)
-    snapshot.truncated = size > limit
-    for index = 1, limit do
+local function currencies(ids, reason, checkpoint)
+    local snapshot = { available = ids ~= nil, capturedAt = time(), entries = {}, truncated = false, reason = reason }
+    if not ids then return snapshot end
+    snapshot.truncated = #ids > 256
+    for index = 1, math.min(#ids, 256) do
         if checkpoint then checkpoint() end
-        local listOK, listed = pcall(C_CurrencyInfo.GetCurrencyListInfo, index)
-        local currencyID = listOK and listed and listed.currencyID
-        if type(currencyID) == "number" and not listed.isHeader and not seen[currencyID] then
-            seen[currencyID] = true
-            local infoOK, info = pcall(C_CurrencyInfo.GetCurrencyInfo, currencyID)
-            if infoOK and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
-                snapshot.entries[#snapshot.entries + 1] = {
-                    currencyID = currencyID, name = info.name, quantity = info.quantity,
-                    iconFileID = info.iconFileID, quality = info.quality,
-                    isAccountWide = info.isAccountWide, isAccountTransferable = info.isAccountTransferable,
-                }
-            end
+        local infoOK, info = pcall(C_CurrencyInfo.GetCurrencyInfo, ids[index])
+        if infoOK and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
+            snapshot.entries[#snapshot.entries + 1] = {
+                currencyID = ids[index], name = info.name, quantity = info.quantity,
+                iconFileID = info.iconFileID, quality = info.quality,
+                isAccountWide = info.isAccountWide, isAccountTransferable = info.isAccountTransferable,
+            }
         end
     end
     table.sort(snapshot.entries, function(a, b) return a.name < b.name end)
@@ -757,8 +768,11 @@ function ns.BuildSnapshot(options, defaultEnabled, checkpoint)
     end
     checkpoint(true)
     if selected.vault then snapshot.vault = vault() end
-    if selected.currencyCaps then snapshot.currencyCaps = currencyCaps(checkpoint) end
-    if selected.currencies then snapshot.currencies = currencies(checkpoint) end
+    if selected.currencyCaps or selected.currencies then
+        local ids, reason = currencyIDs()
+        if selected.currencyCaps then snapshot.currencyCaps = currencyCaps(ids, checkpoint) end
+        if selected.currencies then snapshot.currencies = currencies(ids, reason, checkpoint) end
+    end
     if selected.reputations then snapshot.reputations = reputations(checkpoint) end
     if selected.decorInventory then snapshot.decorInventory = ns.GetDecorInventory() end
     if selected.questLog then snapshot.questLog = questLog(checkpoint) end

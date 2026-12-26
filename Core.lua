@@ -97,70 +97,97 @@ function ns.SetWindowOpacity(value)
     return true
 end
 
+local DECOR_RETRY_SECONDS, DECOR_ATTEMPTS = 10, 12
+local decorSearcher, decorRun, decorPending = nil, 0, false
+
+-- The unfiltered catalogue always has entries, so an empty result means the
+-- client hasn't loaded it yet.
+local function captureDecor()
+    local entries = decorSearcher.GetCatalogSearchResults and decorSearcher:GetCatalogSearchResults() or {}
+    if #entries == 0 then return false end
+    decorPending = false
+    local packedItems = {}
+    for _, entryID in ipairs(entries or {}) do
+        local info = C_HousingCatalog.GetCatalogEntryInfo and C_HousingCatalog.GetCatalogEntryInfo(entryID)
+        local owned = info and ((info.totalNumStored or 0) > 0 or (info.totalNumPlaced or 0) > 0 or (info.remainingRedeemable or 0) > 0)
+        if owned and type(info.recordID) == "number" and type(info.name) == "string" and info.name ~= "" then
+            local flags = (info.isUniqueTrophy and 1 or 0)
+                + (info.isAllowedIndoors and 2 or 0)
+                + (info.isAllowedOutdoors and 4 or 0)
+            -- Fixed-position rows avoid repeating nine JSON field names
+            -- for every decor entry. The importer expands these back to
+            -- the public object shape after validating the whole list.
+            packedItems[#packedItems + 1] = {
+                info.recordID, info.name,
+                type(info.itemID) == "number" and info.itemID or 0,
+                type(info.iconTexture) == "number" and info.iconTexture or 0,
+                info.totalNumStored or 0, info.totalNumPlaced or 0,
+                info.remainingRedeemable or 0, info.destroyableInstanceCount or 0,
+                flags,
+            }
+        end
+    end
+    table.sort(packedItems, function(a, b) return (a[2] or "") < (b[2] or "") end)
+    local totalOwned, exemptOwned
+    if C_HousingCatalog.GetDecorTotalOwnedCount then
+        local totalsOK, owned, exempt = pcall(C_HousingCatalog.GetDecorTotalOwnedCount)
+        if totalsOK then totalOwned, exemptOwned = owned, exempt end
+    end
+    ns.decorInventory = {
+        available = true, capturedAt = time(), packedItems = packedItems,
+        totalOwnedCount = totalOwned,
+        exemptOwnedCount = exemptOwned,
+        maxOwnedCount = C_HousingCatalog.GetDecorMaxOwnedCount and C_HousingCatalog.GetDecorMaxOwnedCount() or nil,
+        scope = "account_housing_catalog",
+        truncated = false,
+    }
+    if ns.DecorInventoryChanged then ns.DecorInventoryChanged() end
+    return true
+end
+
+-- A search started at login can finish without calling back, so check on it.
+local function runDecorSearch(run, attempt)
+    if run ~= decorRun or not decorPending then return end
+    local searching = decorSearcher.IsSearchInProgress and decorSearcher:IsSearchInProgress()
+    if attempt > 1 and not searching and captureDecor() then return end
+    if not searching and decorSearcher.RunSearch then decorSearcher:RunSearch() end
+    if decorPending and attempt < DECOR_ATTEMPTS then
+        C_Timer.After(DECOR_RETRY_SECONDS, function() runDecorSearch(run, attempt + 1) end)
+    else
+        decorPending = false -- The next export starts a fresh search.
+    end
+end
+
 function ns.RefreshDecorInventory()
     if not C_HousingCatalog or not C_HousingCatalog.CreateCatalogSearcher then
         ns.decorInventory = { available = false, reason = "The Retail Housing Catalog API is unavailable in this client." }
         return
     end
-    local searcher = C_HousingCatalog.CreateCatalogSearcher()
-    if not searcher then
-        ns.decorInventory = { available = false, reason = "The Retail Housing Catalog could not be opened for this character." }
-        return
+    if not decorSearcher then
+        local searcher = C_HousingCatalog.CreateCatalogSearcher()
+        if not searcher then
+            ns.decorInventory = { available = false, reason = "The Retail Housing Catalog could not be opened for this character." }
+            return
+        end
+        decorSearcher = searcher
+        if searcher.SetAutoUpdateOnParamChanges then searcher:SetAutoUpdateOnParamChanges(false) end
+        -- Stored-only hides an entry once all copies are placed. Search the catalog
+        -- and retain only entries the player actually owns, so fully placed
+        -- decor remains part of the inventory.
+        if searcher.SetStoredOnly then searcher:SetStoredOnly(false) end
+        if searcher.SetBaseVariantOnly then searcher:SetBaseVariantOnly(true) end
+        if searcher.SetEditorModeContext and Enum and Enum.HouseEditorMode then
+            searcher:SetEditorModeContext(Enum.HouseEditorMode.BasicDecor)
+        end
+        if searcher.SetResultsUpdatedCallback then searcher:SetResultsUpdatedCallback(captureDecor) end
     end
-    ns.decorSearcher = searcher
-    -- Stored-only hides an entry once all copies are placed. Search the catalog
-    -- and retain only entries the player actually owns below, so fully placed
-    -- decor remains part of the inventory.
-    if searcher.SetStoredOnly then searcher:SetStoredOnly(false) end
-    if searcher.SetBaseVariantOnly then searcher:SetBaseVariantOnly(true) end
-    if searcher.SetAutoUpdateOnParamChanges then searcher:SetAutoUpdateOnParamChanges(false) end
-    if searcher.SetResultsUpdatedCallback then
-        searcher:SetResultsUpdatedCallback(function()
-            local entries = searcher.GetCatalogSearchResults and searcher:GetCatalogSearchResults() or {}
-            local packedItems = {}
-            for _, entryID in ipairs(entries or {}) do
-                local info = C_HousingCatalog.GetCatalogEntryInfo and C_HousingCatalog.GetCatalogEntryInfo(entryID)
-                local owned = info and ((info.totalNumStored or 0) > 0 or (info.totalNumPlaced or 0) > 0 or (info.remainingRedeemable or 0) > 0)
-                if owned and type(info.recordID) == "number" and type(info.name) == "string" and info.name ~= "" then
-                    local flags = (info.isUniqueTrophy and 1 or 0)
-                        + (info.isAllowedIndoors and 2 or 0)
-                        + (info.isAllowedOutdoors and 4 or 0)
-                    -- Fixed-position rows avoid repeating nine JSON field names
-                    -- for every decor entry. The importer expands these back to
-                    -- the public object shape after validating the whole list.
-                    packedItems[#packedItems + 1] = {
-                        info.recordID, info.name,
-                        type(info.itemID) == "number" and info.itemID or 0,
-                        type(info.iconTexture) == "number" and info.iconTexture or 0,
-                        info.totalNumStored or 0, info.totalNumPlaced or 0,
-                        info.remainingRedeemable or 0, info.destroyableInstanceCount or 0,
-                        flags,
-                    }
-                end
-            end
-            table.sort(packedItems, function(a, b) return (a[2] or "") < (b[2] or "") end)
-            local totalOwned, exemptOwned
-            if C_HousingCatalog.GetDecorTotalOwnedCount then
-                local totalsOK, owned, exempt = pcall(C_HousingCatalog.GetDecorTotalOwnedCount)
-                if totalsOK then totalOwned, exemptOwned = owned, exempt end
-            end
-            ns.decorInventory = {
-                available = true, capturedAt = time(), packedItems = packedItems,
-                totalOwnedCount = totalOwned,
-                exemptOwnedCount = exemptOwned,
-                maxOwnedCount = C_HousingCatalog.GetDecorMaxOwnedCount and C_HousingCatalog.GetDecorMaxOwnedCount() or nil,
-                scope = "account_housing_catalog",
-                truncated = false,
-            }
-            if ns.DecorInventoryChanged then ns.DecorInventoryChanged() end
-        end)
-    end
-    if searcher.RunSearch then searcher:RunSearch() end
+    decorPending, decorRun = true, decorRun + 1
+    runDecorSearch(decorRun, 1)
 end
 
 function ns.GetDecorInventory()
     if ns.decorInventory then return ns.decorInventory end
-    ns.RefreshDecorInventory()
+    if not decorPending then ns.RefreshDecorInventory() end
     return ns.decorInventory or { available = false, reason = "Housing decor inventory is loading; wait a moment then export again." }
 end
 

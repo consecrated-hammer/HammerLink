@@ -328,6 +328,36 @@ assert(snapshot.format == 3 and snapshot.exportOptions.currencyCaps and snapshot
 assert(snapshot.decorInventory.available and snapshot.decorInventory.truncated == false, "expected complete housing inventory metadata")
 assert(snapshot.decorInventory.packedItems[1][1] == 77 and snapshot.decorInventory.packedItems[1][2] == "Warm Chair", "expected compact housing row")
 assert(snapshot.currencyCaps[1].currencyID == 3284 and snapshot.currencyCaps[1].quantityEarnedThisWeek == 12, "expected capped currency metadata")
+do
+    -- Collapsed and nested headings: everything is listed, and the player's
+    -- headings end up exactly as they were.
+    local original = C_CurrencyInfo
+    local open = { Season = true, Legacy = false, Draenor = false }
+    local tree = { { "Season", { 3284 } }, { "Legacy", { 3000, { "Draenor", { 3284, 4000 } } } } }
+    local function rows()
+        local result = {}
+        local function walk(node)
+            result[#result + 1] = { isHeader = true, name = node[1], isHeaderExpanded = open[node[1]] }
+            if not open[node[1]] then return end
+            for _, child in ipairs(node[2]) do
+                if type(child) == "table" then walk(child) else result[#result + 1] = { currencyID = child, isHeader = false } end
+            end
+        end
+        for _, node in ipairs(tree) do walk(node) end
+        return result
+    end
+    C_CurrencyInfo = {
+        GetCurrencyListSize = function() return #rows() end,
+        GetCurrencyListInfo = function(index) return rows()[index] end,
+        ExpandCurrencyList = function(index, expand) open[rows()[index].name] = expand end,
+        GetCurrencyInfo = function(id) return { name = "Currency " .. id, quantity = id, maxQuantity = id == 4000 and 10 or 0 } end,
+    }
+    local expanded = namespace.BuildSnapshot({ currencies = true, currencyCaps = true }, false)
+    assert(#expanded.currencies.entries == 3, "expected currencies under collapsed headings")
+    assert(#expanded.currencyCaps == 1 and expanded.currencyCaps[1].currencyID == 4000)
+    assert(open.Season and not open.Legacy and not open.Draenor, "expected the headings to be left as they were")
+    C_CurrencyInfo = original
+end
 assert(snapshot.currencies.available and #snapshot.currencies.entries == 2 and snapshot.currencies.entries[1].name == "Gilded Crest", "expected all visible current currencies")
 assert(snapshot.reputations.available and #snapshot.reputations.entries == 2 and snapshot.reputations.entries[1].factionID == 2570 and snapshot.reputations.entries[1].isMajorFaction, "expected visible faction standings")
 assert(snapshot.exportOptions.questLog and snapshot.questLog.available and #snapshot.questLog.entries == 2, "expected current quest log")

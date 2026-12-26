@@ -176,7 +176,11 @@ if not ns.IsForeverClient() then
 end
 local events = CreateFrame("Frame")
 for _, event in ipairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
-events:SetScript("OnEvent", function() queueSnapshot(2) end)
+events:SetScript("OnEvent", function(_, event, currencyID)
+    -- Without a currency ID the list was only redrawn, which an export does itself.
+    if event == "CURRENCY_DISPLAY_UPDATE" and not currencyID then return end
+    queueSnapshot(2)
+end)
 
 -- The housing catalogue answers a few seconds after login, and again whenever
 -- decor changes.
