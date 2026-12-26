@@ -62,4 +62,48 @@ while #timers > 0 do tick(); limit = limit + 1; assert(limit < 50, "retries must
 local before = runs
 ns.GetDecorInventory()
 assert(runs == before + 1, "a later export tries again")
+
+-- Entries can arrive before the owned counts. Until then the client reports a
+-- storage limit of 0, and only some entries have counts.
+local maxOwned, info, delays = 0, C_HousingCatalog.GetCatalogEntryInfo, {}
+C_Timer.After = function(delay, run) timers[#timers + 1] = run; delays[#delays + 1] = delay end
+C_HousingCatalog.GetDecorMaxOwnedCount = function() return maxOwned end
+C_HousingCatalog.GetDecorTotalOwnedCount = function() return 380, 380 end
+C_HousingCatalog.GetCatalogEntryInfo = function(id)
+    return { recordID = id, name = "Decor " .. id, totalNumStored = id == 1 and 35 or 0, totalNumPlaced = 0, remainingRedeemable = 1 }
+end
+timers, results, ns.decorInventory, changed = {}, { 1, 2, 3 }, nil, 0
+ns.RefreshDecorInventory()
+callback()
+assert(not ns.GetDecorInventory().available and changed == 0, "entries without owned counts aren't an inventory")
+for _ = 1, 40 do tick(); callback() end
+assert(not ns.GetDecorInventory().available and changed == 0 and #timers == 1, "it keeps checking until the counts load")
+assert(delays[1] == 10 and delays[#delays] == 60, "a long wait checks less often")
+before = runs
+tick()
+assert(runs == before, "a long wait doesn't keep searching")
+
+maxOwned, C_HousingCatalog.GetCatalogEntryInfo = 10000, info
+callback()
+assert(not ns.GetDecorInventory().available, "a search from before the counts loaded isn't used")
+tick()
+assert(runs == before + 1, "the counts loading starts a new search")
+callback()
+local loaded = ns.GetDecorInventory()
+assert(loaded.available and #loaded.packedItems == 2 and loaded.maxOwnedCount == 10000 and changed == 1 and first == true)
+tick()
+assert(#timers == 0 and changed == 1, "checking stops once the counts load")
+
+maxOwned = 0
+ns.RefreshDecorInventory()
+callback()
+assert(ns.GetDecorInventory() == loaded and changed == 1, "losing the counts keeps the last good list")
+
+-- An account with storage but no decor still reports an empty list.
+maxOwned, timers, ns.decorInventory = 10000, {}, nil
+C_HousingCatalog.GetDecorTotalOwnedCount = function() return 0, 0 end
+C_HousingCatalog.GetCatalogEntryInfo = function(id) return { recordID = id, name = "Decor " .. id, totalNumStored = 0, totalNumPlaced = 0 } end
+ns.RefreshDecorInventory()
+callback()
+assert(ns.GetDecorInventory().available and #ns.GetDecorInventory().packedItems == 0, "owning no decor is a real answer")
 print("HammerLink decor tests passed")

@@ -97,12 +97,20 @@ function ns.SetWindowOpacity(value)
     return true
 end
 
-local DECOR_RETRY_SECONDS, DECOR_ATTEMPTS = 10, 12
-local decorSearcher, decorRun, decorPending = nil, 0, false
+local DECOR_RETRY_SECONDS, DECOR_ATTEMPTS, DECOR_WAIT_SECONDS = 10, 12, 60
+local decorSearcher, decorRun, decorPending, searchHadCounts = nil, 0, false, false
+
+-- Entries can load before the owned counts. Until the counts arrive, the
+-- storage limit is 0 and the list is only what's left to redeem, plus a few
+-- stored copies. Blizzard's storage panel hides its total then too.
+local function decorCountsLoaded()
+    return not C_HousingCatalog.GetDecorMaxOwnedCount or C_HousingCatalog.GetDecorMaxOwnedCount() ~= 0
+end
 
 -- The unfiltered catalogue always has entries, so an empty result means the
 -- client hasn't loaded it yet.
 local function captureDecor()
+    if not (searchHadCounts and decorCountsLoaded()) then return false end
     local entries = decorSearcher.GetCatalogSearchResults and decorSearcher:GetCatalogSearchResults() or {}
     if #entries == 0 then return false end
     decorPending = false
@@ -151,8 +159,16 @@ local function runDecorSearch(run, attempt)
     if run ~= decorRun or not decorPending then return end
     local searching = decorSearcher.IsSearchInProgress and decorSearcher:IsSearchInProgress()
     if attempt > 1 and not searching and captureDecor() then return end
-    if not searching and decorSearcher.RunSearch then decorSearcher:RunSearch() end
-    if decorPending and attempt < DECOR_ATTEMPTS then
+    local loaded = decorCountsLoaded()
+    if not searching and decorSearcher.RunSearch and (loaded or attempt <= DECOR_ATTEMPTS) then
+        if loaded and not searchHadCounts then attempt = 1 end -- The counts just loaded, so allow a full set of retries.
+        searchHadCounts = loaded
+        decorSearcher:RunSearch()
+    end
+    if decorPending and not loaded and attempt >= DECOR_ATTEMPTS then
+        -- The counts can take much longer, so keep a light check going.
+        C_Timer.After(DECOR_WAIT_SECONDS, function() runDecorSearch(run, attempt + 1) end)
+    elseif decorPending and attempt < DECOR_ATTEMPTS then
         C_Timer.After(DECOR_RETRY_SECONDS, function() runDecorSearch(run, attempt + 1) end)
     else
         decorPending = false -- The next export starts a fresh search.

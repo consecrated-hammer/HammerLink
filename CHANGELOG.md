@@ -5,7 +5,7 @@
 - **Retail bags get to do their own paperwork too.** Automated exports now work on Retail. Open **Export > Automated Exports** to opt in and pick your data, including currencies, the Great Vault and housing decor. Reload or log out to save the latest export. Keep the included HammerLink Exports companion enabled.
 - **Quieter paperwork.** Automated exports on both clients now spread the work over more frames and wait until you're out of combat.
 - **No currency left behind.** Retail exports now include currencies under collapsed headings, and leave your headings as you had them.
-- **Decor answers the roll call.** If the housing catalogue is slow to load, HammerLink keeps checking instead of giving up.
+- **Decor answers the roll call.** If the housing catalogue is slow to load, HammerLink keeps checking instead of giving up, and waits for your owned counts before it saves the list.
 
 ## [1.2.1] - 2026-12-23
 
