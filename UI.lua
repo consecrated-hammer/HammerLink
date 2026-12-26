@@ -519,7 +519,7 @@ local function refreshChooser(f)
             end
         end
         row.frame.hcHint = row.hint
-        if row.actionNotice then row.actionNotice:SetShown(checked and (info.unavailable or not f.snapshot.professionRecipes)) end
+        if row.actionNotice then row.actionNotice:SetShown(checked and (info.unavailable or info.count == 0 or not f.snapshot.professionRecipes)) end
         row.frame:SetEnabled(not f.generating)
         if not checked then
             row.count:SetText("Not included")

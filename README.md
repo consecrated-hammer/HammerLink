@@ -89,7 +89,7 @@ Every Consecrated Hammer addon also has `help`, `version`, `about`, `debug`, `st
 | Housing decor | Owned decor, with stored, placed and redeemable counts |
 | Current quest log | Objective progress, quest types, timers and map waypoints |
 | Quest history | Every completed quest ID reported by this client, with names where available |
-| Learned recipes and techniques | Recipes, gathering techniques and bonuses, once you've opened that profession's window |
+| Learned recipes and techniques | Recipes, gathering techniques and bonuses, once you've opened that profession's window. Current skill levels don't need it open, and carry their own capture time |
 | Achievements | Explicit complete/incomplete states, dates, category IDs and criteria progress |
 
 On WoW Forever, the Great Vault, Housing decor and currency categories aren't offered because Forever doesn't have them, and spec and item level are left out of the character details. The talent string is included when the client provides one.

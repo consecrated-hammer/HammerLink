@@ -768,3 +768,12 @@ if petFixturePath then
     file:write(petCode) file:close()
 end
 print("HammerLink storage export integration tests passed")
+
+-- Levels without recipes: an empty list in JSON, and honest in the report.
+local levelsOnly = { exportOptions = { professionRecipes = true }, character = {}, professionRecipes = {
+    available = true, capturedAt = 1787200000, reason = "Skill levels only.",
+    professions = { { skillLineID = 2944, name = "Herbalism", skillLevel = 250, maxSkillLevel = 300, skillCapturedAt = 1787200000, recipes = {} } },
+} }
+local levelsReport = namespace.BuildAIReport(levelsOnly)
+assert(levelsReport:find("Herbalism — skill 250/300", 1, true) and levelsReport:find("Skill level read:", 1, true), "expected the level and its time")
+assert(levelsReport:find("Recipes: unknown until this profession is opened", 1, true) and levelsReport:find("Skill levels only.", 1, true), "expected unknown recipes to stay unknown")

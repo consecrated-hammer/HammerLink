@@ -273,6 +273,129 @@ local function professionRecipeCache(create)
     return cache
 end
 
+-- Someone else's profession window reports their levels, not this character's.
+local function viewingAnotherCrafter()
+    for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting" }) do
+        local check = C_TradeSkillUI and C_TradeSkillUI[name]
+        if check then
+            local ok, value = pcall(check)
+            if ok and value then return true end
+        end
+    end
+    return false
+end
+
+local function readable(value, kind)
+    return not (issecretvalue and issecretvalue(value)) and type(value) == kind
+end
+
+-- The client answers 0/0 for a line it hasn't loaded, so zeros are never saved.
+local function saveSkillLevel(line, level, maximum)
+    if not readable(level, "number") or not readable(maximum, "number") or level <= 0 or maximum <= 0 then return false end
+    line.skillLevel, line.maxSkillLevel, line.skillCapturedAt = level, maximum, time()
+    return true
+end
+
+local function skillLineInfo(skillLineID)
+    local getter = C_TradeSkillUI and C_TradeSkillUI.GetProfessionInfoBySkillLineID
+    if not getter then return nil end
+    local ok, info = pcall(getter, skillLineID)
+    return ok and type(info) == "table" and info or nil
+end
+
+-- Every expansion line the client knows of, as { [parent ID] = { line, ... } }.
+-- Nil until the client has loaded its list.
+local function clientSkillLines()
+    local getter = C_TradeSkillUI and C_TradeSkillUI.GetAllProfessionTradeSkillLines
+    if not getter then return nil end
+    local ok, ids = pcall(getter)
+    if not ok or type(ids) ~= "table" or #ids == 0 then return nil end
+    local byParent = {}
+    for _, skillLineID in ipairs(ids) do
+        local info = skillLineInfo(skillLineID)
+        local parent = info and info.parentProfessionID
+        if parent and parent ~= skillLineID then
+            byParent[parent] = byParent[parent] or {}
+            table.insert(byParent[parent], {
+                skillLineID = skillLineID, professionID = parent, name = recipeLineName(info),
+                professionName = info.professionName, expansionName = info.expansionName, recipes = {},
+            })
+        end
+    end
+    return byParent
+end
+
+-- Retail has a line per expansion, and only the title says which one a rank
+-- belongs to. Forever has one line per profession, so a lone line is enough.
+local function matchSkillLine(lines, professionID, title)
+    local only, named, count, namedCount = nil, nil, 0, 0
+    for _, line in pairs(lines) do
+        if type(line) == "table" and line.professionID == professionID and line.skillLineID ~= professionID then
+            only, count = line, count + 1
+            if title and (line.name == title or line.professionName == title) then
+                named, namedCount = line, namedCount + 1
+            end
+        end
+    end
+    if namedCount == 1 then return named, count end
+    return ns.IsForeverClient() and count == 1 and only or nil, count
+end
+
+-- Reads current skill levels without a profession window. Recipes and their
+-- capture time are left alone. An empty answer (early in login, or while
+-- logging out) changes nothing.
+function ns.RefreshProfessionSkills()
+    if not ns.db or not GetProfessions or not GetProfessionInfo then return false end
+    local cache = professionRecipeCache(false)
+    local changed = false
+    if cache and type(cache.lines) == "table" and not viewingAnotherCrafter() then
+        for _, line in pairs(cache.lines) do
+            local info = type(line) == "table" and skillLineInfo(line.skillLineID)
+            if info and saveSkillLevel(line, info.skillLevel, info.maxSkillLevel) then changed = true end
+        end
+    end
+
+    local ok, slots = pcall(function() return { GetProfessions() } end)
+    local clientLines, askedClient
+    for _, slot in pairs(ok and slots or {}) do
+        local infoOK, name, _, rank, maxRank, _, _, professionID, _, _, _, title = pcall(GetProfessionInfo, slot)
+        if infoOK and readable(professionID, "number") and professionID > 0 and readable(name, "string")
+            and saveSkillLevel({}, rank, maxRank) then
+            if not readable(title, "string") or title == "" then title = nil end
+            local lines = cache and cache.lines or {}
+            local line = matchSkillLine(lines, professionID, title)
+            if not line then
+                if not askedClient then clientLines, askedClient = clientSkillLines(), true end
+                local known, knownCount = matchSkillLine(clientLines and clientLines[professionID] or {}, professionID, title)
+                line = known and lines[tostring(known.skillLineID)] or known
+                -- Archaeology has no expansion lines, so its own ID is the line.
+                if not line and knownCount == 0 and (clientLines or ns.IsForeverClient()) then
+                    local _, savedCount = matchSkillLine(lines, professionID, title)
+                    if savedCount == 0 then
+                        line = lines[tostring(professionID)]
+                            or { skillLineID = professionID, professionID = professionID, name = name, professionName = name, recipes = {} }
+                    end
+                end
+            end
+            if line then
+                cache = cache or professionRecipeCache(true)
+                if cache then
+                    cache.lines = cache.lines or {}
+                    saveSkillLevel(line, rank, maxRank)
+                    cache.lines[tostring(line.skillLineID)] = line
+                    -- Drop the stand-in saved before the real line was known.
+                    local standIn = cache.lines[tostring(professionID)]
+                    if standIn and standIn ~= line and not next(standIn.recipes or {}) then
+                        cache.lines[tostring(professionID)] = nil
+                    end
+                    changed = true
+                end
+            end
+        end
+    end
+    return changed
+end
+
 -- Retail only exposes a recipe collection while a profession window is loaded.
 -- Cache the learned positives per character, never using an unseen recipe as a
 -- negative result.  GetAllRecipeIDs is used when the client exposes it; the
@@ -291,6 +414,7 @@ function ns.CaptureProfessionRecipes()
     cache.recipeCount = recipeCount
     local baseInfo = currentProfessionInfo()
     local source = C_TradeSkillUI.GetAllRecipeIDs and "all" or "filtered"
+    local ownWindow = not viewingAnotherCrafter()
     local changed = false
 
     for _, recipeID in ipairs(recipeIDs) do
@@ -325,8 +449,9 @@ function ns.CaptureProfessionRecipes()
                     line.name = recipeLineName(professionInfo, skillLineName)
                     line.professionName = professionInfo and professionInfo.professionName or line.professionName
                     line.expansionName = professionInfo and professionInfo.expansionName or line.expansionName
-                    line.skillLevel = professionInfo and professionInfo.skillLevel or line.skillLevel
-                    line.maxSkillLevel = professionInfo and professionInfo.maxSkillLevel or line.maxSkillLevel
+                    if professionInfo and ownWindow then
+                        saveSkillLevel(line, professionInfo.skillLevel, professionInfo.maxSkillLevel)
+                    end
                     line.source = source
                     line.capturedAt = time()
                     if not line.recipes[tostring(recipeID)] then
@@ -348,6 +473,7 @@ function ns.CaptureProfessionRecipes()
 end
 
 function ns.GetProfessionRecipes()
+    ns.RefreshProfessionSkills()
     local cache = ns.db and professionRecipeCache(false)
     if not cache or type(cache.lines) ~= "table" or not next(cache.lines) then
         return {
@@ -355,15 +481,18 @@ function ns.GetProfessionRecipes()
             reason = "One-time setup per character: open each profession once. Reopen that profession after learning something new to refresh HammerLink's saved cache. Unopened professions are unknown, not evidence that the character has no recipes or techniques.",
         }
     end
-    local result = { available = true, capturedAt = cache.updatedAt or time(), professions = {}, truncated = cache.truncated == true }
-    local total = 0
+    local result = { available = true, professions = {}, truncated = cache.truncated == true }
+    local total, recipesAt, skillsAt = 0, nil, nil
     for _, cachedLine in pairs(cache.lines) do
         if type(cachedLine) == "table" and type(cachedLine.skillLineID) == "number" and type(cachedLine.recipes) == "table" then
+            -- Before 1.3.0, levels were only saved along with the recipes.
+            local hasSkill = (cachedLine.maxSkillLevel or 0) > 0
             local line = {
                 skillLineID = cachedLine.skillLineID, professionID = cachedLine.professionID,
                 name = cachedLine.name or "Unknown profession", professionName = cachedLine.professionName,
                 expansionName = cachedLine.expansionName, skillLevel = cachedLine.skillLevel,
                 maxSkillLevel = cachedLine.maxSkillLevel, source = cachedLine.source,
+                skillCapturedAt = hasSkill and (cachedLine.skillCapturedAt or cachedLine.capturedAt) or nil,
                 capturedAt = cachedLine.capturedAt, recipes = {},
             }
             for _, recipe in pairs(cachedLine.recipes) do
@@ -374,10 +503,19 @@ function ns.GetProfessionRecipes()
                 end
             end
             table.sort(line.recipes, function(a, b) return a.name == b.name and a.recipeID < b.recipeID or a.name < b.name end)
-            if #line.recipes > 0 then result.professions[#result.professions + 1] = line end
+            if #line.recipes > 0 or hasSkill then
+                result.professions[#result.professions + 1] = line
+                recipesAt = math.max(recipesAt or 0, line.capturedAt or 0)
+                skillsAt = math.max(skillsAt or 0, line.skillCapturedAt or 0)
+            end
         end
     end
     table.sort(result.professions, function(a, b) return a.name == b.name and a.skillLineID < b.skillLineID or a.name < b.name end)
+    -- The section's time is the recipe list's. Each line dates its own level.
+    result.capturedAt = (recipesAt or 0) > 0 and recipesAt or cache.updatedAt or (skillsAt or 0) > 0 and skillsAt or time()
+    if total == 0 then
+        result.reason = "Skill levels only. Open each profession once to save its recipes and techniques. Until then they're unknown, not missing."
+    end
     return result
 end
 

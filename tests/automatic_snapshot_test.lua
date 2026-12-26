@@ -136,6 +136,11 @@ assert(registered.CURRENCY_DISPLAY_UPDATE and registered.WEEKLY_REWARDS_UPDATE a
 local timersBefore = #timers
 onEvent(nil, "CURRENCY_DISPLAY_UPDATE")
 assert(#timers == timersBefore, "redrawing the currency list must not queue another export")
+assert(registered.SKILL_LINES_CHANGED, "skill gains refresh the export")
+ns.GetAutomaticExportOptions().professionRecipes = nil
+onEvent(nil, "SKILL_LINES_CHANGED")
+assert(#timers == timersBefore, "skill gains are ignored while professions aren't exported")
+ns.GetAutomaticExportOptions().professionRecipes = true
 onEvent()
 ns.DecorInventoryChanged()
 advance(60)
@@ -185,6 +190,16 @@ inCombat = false
 advance(5)
 assert(lastOptions and pendingCode, "collection resumes after combat")
 assert(HammerLinkExportsDB.automaticSnapshots[guid] == "HL1:first-decor", "the last good export is kept meanwhile")
+
+-- A skill gain waits its turn like anything else.
+pendingCode("HL1:before-skill")
+pendingCode, lastOptions = nil, nil
+ns.GetAutomaticExportOptions().professionRecipes = true
+onEvent(nil, "SKILL_LINES_CHANGED")
+advance(2)
+assert(not lastOptions, "a skill gain keeps to the 30 second limit")
+advance(30)
+assert(lastOptions and pendingCode, "a skill gain refreshes the export")
 
 -- The ninth character pushes out the oldest.
 pendingCode("HL1:1")

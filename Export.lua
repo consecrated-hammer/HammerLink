@@ -1244,8 +1244,9 @@ function buildSection(snapshot, category)
         end
     elseif category == "professionRecipes" then
         local professions = snapshot.professionRecipes or {}
-        append(lines, "_Cached positive observations from Retail's profession list, including recipes, gathering techniques and bonuses. Missing entries remain unknown; reopen a profession after learning something new._")
+        append(lines, "_Cached positive observations from Retail's profession list, including recipes, gathering techniques and bonuses. Missing entries remain unknown; reopen a profession after learning something new. Skill levels are read separately and have their own time._")
         append(lines, "")
+        if professions.reason then append(lines, plain(professions.reason)) append(lines, "") end
         if professions.truncated then append(lines, "**Truncated:** yes") append(lines, "") end
         for _, profession in ipairs(professions.professions or {}) do
             local skill = profession.skillLevel and (" — skill " .. ns.FormatCount(profession.skillLevel)
@@ -1253,6 +1254,9 @@ function buildSection(snapshot, category)
             append(lines, "### " .. plain(profession.name or "Unknown profession") .. skill)
             append(lines, "")
             append(lines, "Skill line ID: " .. tostring(profession.skillLineID or "unknown"))
+            if profession.skillCapturedAt then append(lines, "Skill level read: " .. capturedTime(profession.skillCapturedAt)) end
+            if profession.capturedAt then append(lines, "Recipes last seen: " .. capturedTime(profession.capturedAt)) end
+            if #(profession.recipes or {}) == 0 then append(lines, "Recipes: unknown until this profession is opened") end
             append(lines, "")
             for _, recipe in ipairs(profession.recipes or {}) do
                 append(lines, "- " .. plain(recipe.name or "Unknown recipe")

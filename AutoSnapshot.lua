@@ -167,7 +167,7 @@ end
 
 local EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED",
     "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "UPDATE_FACTION",
-    "BANKFRAME_CLOSED", "GUILDBANKFRAME_CLOSED", "TRADE_SKILL_CLOSE" }
+    "BANKFRAME_CLOSED", "GUILDBANKFRAME_CLOSED", "TRADE_SKILL_CLOSE", "SKILL_LINES_CHANGED" }
 if not ns.IsForeverClient() then
     -- Currencies, the Great Vault and talent loadouts only export on Retail.
     for _, event in ipairs({ "CURRENCY_DISPLAY_UPDATE", "WEEKLY_REWARDS_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
@@ -179,6 +179,8 @@ for _, event in ipairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
 events:SetScript("OnEvent", function(_, event, currencyID)
     -- Without a currency ID the list was only redrawn, which an export does itself.
     if event == "CURRENCY_DISPLAY_UPDATE" and not currencyID then return end
+    if event == "SKILL_LINES_CHANGED" and not (ns.IsAutomaticSnapshotEnabled()
+        and ns.GetAutomaticExportOptions().professionRecipes) then return end
     queueSnapshot(2)
 end)
 

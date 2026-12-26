@@ -6,6 +6,7 @@
 - **Quieter paperwork.** Automated exports on both clients now spread the work over more frames and wait until you're out of combat.
 - **No currency left behind.** Retail exports now include currencies under collapsed headings, and leave your headings as you had them.
 - **Decor answers the roll call.** If the housing catalogue is slow to load, HammerLink keeps checking instead of giving up, and waits for your owned counts before it saves the list.
+- **Your professions called, they've levelled up.** Exports now read your current skill levels without you opening each profession, and automated exports refresh when a skill goes up. Recipes still need the window opened, so levels and recipes each show their own date.
 
 ## [1.2.1] - 2026-12-23
 
