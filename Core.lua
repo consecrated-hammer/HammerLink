@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 _G.HammerLink = ns
 ns.name = addonName
-ns.VERSION = "1.2.1"
+ns.VERSION = "1.3.0"
 ns.PREFIX = "HL1:"
 
 local MAX_CACHED_PROFESSION_RECIPES = 8192
@@ -152,6 +152,7 @@ function ns.RefreshDecorInventory()
                 scope = "account_housing_catalog",
                 truncated = false,
             }
+            if ns.DecorInventoryChanged then ns.DecorInventoryChanged() end
         end)
     end
     if searcher.RunSearch then searcher:RunSearch() end

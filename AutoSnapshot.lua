@@ -1,5 +1,4 @@
 local _, ns = ...
-if not ns.IsForeverClient() then return end
 
 local REFRESH_INTERVAL = 30
 local MAX_CHARACTERS = 8
@@ -36,7 +35,7 @@ function ns.GetAutomaticExportFormat()
 end
 
 function ns.IsAutomaticSnapshotEnabled()
-    return ns.IsForeverClient() and ns.db and ns.db.automaticSnapshot == true
+    return ns.db and ns.db.automaticSnapshot == true
 end
 
 function ns.GetLatestAutomaticReport()
@@ -67,6 +66,11 @@ local function saveCapture(guid, code, report)
     announce, reportedFailure = false, false
 end
 
+local function fail(message)
+    if not reportedFailure then print("HammerLink: " .. message) end
+    reportedFailure, announce = true, false
+end
+
 local function queueSnapshot(delay, retries)
     if queued or not ns.IsAutomaticSnapshotEnabled() then return end
     queued = C_Timer.NewTimer(math.max(delay, nextCapture - GetTime()), function()
@@ -85,39 +89,35 @@ local function queueSnapshot(delay, retries)
         nextCapture = GetTime() + REFRESH_INTERVAL
         -- Default all sections off. Only explicitly allowed background categories can run.
         local options = ns.GetAutomaticExportOptions()
-        local ok, snapshot = pcall(ns.BuildSnapshot, options, false)
-        if not ok then
-            if not reportedFailure then print("HammerLink: Could not collect an automatic snapshot.") end
-            reportedFailure = true
-            return
-        end
-        if not snapshot.character.name or not snapshot.character.realm then return end
         local format = ns.GetAutomaticExportFormat()
-        local report
-        if format ~= "compact" then
-            local reportOK, result = pcall(ns.BuildAIReport, snapshot)
-            if not reportOK or type(result) ~= "string" or #result > MAX_REPORT_BYTES then
-                if not reportedFailure then print("HammerLink: Could not prepare the automatic report. Choose fewer categories.") end
-                reportedFailure = true
-                announce = false
-                return
-            end
-            report = result
-        end
-        if format == "report" then
-            saveCapture(guid, nil, report)
-            return
-        end
-        exporting = ns.BuildExportAsync(snapshot, function(code)
+        exporting = ns.CollectSnapshotAsync(options, format ~= "compact", function(snapshot, report, failure)
             exporting = nil
             if not ns.IsAutomaticSnapshotEnabled() then return end
-            if not code then
-                if not reportedFailure then print("HammerLink: Could not prepare an automatic snapshot. Choose fewer export categories.") end
-                reportedFailure = true
-                announce = false
+            if failure == "combat" then
+                nextCapture = 0
+                queueSnapshot(5)
+                return
+            elseif failure == "collect" then
+                fail("Could not collect an automatic snapshot.")
+                return
+            elseif failure or (report and #report > MAX_REPORT_BYTES) then
+                fail("Could not prepare the automatic report. Choose fewer categories.")
                 return
             end
-            saveCapture(guid, code, report)
+            if not snapshot.character.name or not snapshot.character.realm then return end
+            if format == "report" then
+                saveCapture(guid, nil, report)
+                return
+            end
+            exporting = ns.BuildExportAsync(snapshot, function(code)
+                exporting = nil
+                if not ns.IsAutomaticSnapshotEnabled() then return end
+                if not code then
+                    fail("Could not prepare an automatic snapshot. Choose fewer export categories.")
+                    return
+                end
+                saveCapture(guid, code, report)
+            end, nil, true)
         end)
     end)
 end
@@ -165,10 +165,21 @@ function ns.SetAutomaticSnapshotEnabled(enabled)
     end
 end
 
-local events = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED",
+local EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED",
     "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "UPDATE_FACTION",
-    "BANKFRAME_CLOSED", "GUILDBANKFRAME_CLOSED", "TRADE_SKILL_CLOSE" }) do
-    pcall(events.RegisterEvent, events, event)
+    "BANKFRAME_CLOSED", "GUILDBANKFRAME_CLOSED", "TRADE_SKILL_CLOSE" }
+if not ns.IsForeverClient() then
+    -- Currencies, the Great Vault and talent loadouts only export on Retail.
+    for _, event in ipairs({ "CURRENCY_DISPLAY_UPDATE", "WEEKLY_REWARDS_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
+        EVENTS[#EVENTS + 1] = event
+    end
 end
+local events = CreateFrame("Frame")
+for _, event in ipairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
 events:SetScript("OnEvent", function() queueSnapshot(2) end)
+
+-- The housing catalogue answers a few seconds after login, and again whenever
+-- decor changes.
+function ns.DecorInventoryChanged()
+    if ns.IsAutomaticSnapshotEnabled() and ns.GetAutomaticExportOptions().decorInventory then queueSnapshot(2) end
+end

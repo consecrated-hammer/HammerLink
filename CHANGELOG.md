@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Retail bags get to do their own paperwork too.** Automated exports now work on Retail. Open **Export > Automated Exports** to opt in and pick your data, including currencies, the Great Vault and housing decor. Reload or log out to save the latest export. Keep the included HammerLink Exports companion enabled.
+- **Quieter paperwork.** Automated exports on both clients now spread the work over more frames and wait until you're out of combat.
+
 ## [1.2.1] - 2026-12-23
 
 - **The link holds.** HammerLink is ready for Retail 12.1.7, so WoW stops calling it out of date. Your exports carry on as before.

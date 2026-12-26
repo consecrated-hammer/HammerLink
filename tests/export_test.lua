@@ -649,6 +649,46 @@ assert(loadfile("Libs/LibDeflate/LibDeflate.lua"))("HammerLink", isolated)
 assert(isolated.LibDeflate ~= shared and LibStub("LibDeflate").marker == "another addon",
     "a shared library loaded by another addon must remain independent")
 assert(isolated.LibDeflate:CompressDeflate("wire test", { level = 9 }) == lib:CompressDeflate("wire test", { level = 9 }))
+
+-- Automated exports collect across frames, and match a snapshot taken at once.
+local fighting = false
+InCombatLockdown = function() return fighting end
+local everything = {}
+for _, category in ipairs(namespace.GetAutomaticExportCategories()) do everything[category.key] = true end
+local atOnce = namespace.BuildSnapshot(everything, false)
+local collected, collectedReport, reason
+local function keep(snapshot, report, failed) collected, collectedReport, reason = snapshot, report, failed end
+namespace.CollectSnapshotAsync(everything, true, keep)
+assert(not collected and drain() > 10, "collection must spread over frames")
+assert(namespace.BuildExport(collected) == namespace.BuildExport(atOnce), "yielding must not change the snapshot")
+assert(collectedReport == namespace.BuildAIReport(atOnce), "yielding must not change the report")
+namespace.CollectSnapshotAsync({ equipment = true }, false, keep)
+drain()
+assert(collected.equipment and not collected.bagEquipment and not collected.vault and not collectedReport,
+    "only chosen categories are collected")
+
+namespace.CollectSnapshotAsync(everything, true, keep)
+table.remove(jobs, 1)()
+fighting = true
+drain()
+assert(not collected and reason == "combat", "combat abandons a half-finished snapshot")
+completed = nil
+namespace.BuildExportAsync(large, function(code) completed = code end, nil, true)
+for _ = 1, 5 do table.remove(jobs, 1)() end
+assert(not completed and #jobs == 1, "a background export waits out combat")
+fighting = false
+drain()
+assert(completed == expected, "and finishes afterwards")
+collected, reason = nil, nil
+namespace.CollectSnapshotAsync(everything, true, keep)()
+drain()
+assert(not collected and not reason, "cancelling collection discards it")
+local buildReport = namespace.BuildAIReport
+namespace.BuildAIReport = function() error("report test failure") end
+namespace.CollectSnapshotAsync(everything, true, keep)
+drain()
+namespace.BuildAIReport = buildReport
+assert(reason == "report", "a report failure is told apart from a collection failure")
 print("HammerLink export tests passed")
 
 -- Count formatting must not alter adjacent IDs or enum codes.

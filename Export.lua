@@ -5,6 +5,7 @@ local LibDeflate = assert(ns.LibDeflate, "HammerLink compressor is missing")
 -- Keep these aligned with wow-site's HAMMERLINK_LIMITS.
 local MAX_DECOMPRESSED_BYTES = 32 * 1024 * 1024
 local MAX_ENCODED_LENGTH = 4 * 1024 * 1024
+local BACKGROUND_BUDGET = 2 -- milliseconds a frame for automated exports
 
 -- This encoder deliberately handles only values HammerLink emits. Keeping the
 -- payload shape explicit avoids serialising arbitrary Blizzard tables whose
@@ -200,7 +201,7 @@ local function itemDetails(link, containerInfo)
     return value
 end
 
-local function bagEquipment()
+local function bagEquipment(checkpoint)
     local result = {}
     if not C_Container or not C_Container.GetContainerNumSlots or not C_Container.GetContainerItemInfo then return result end
 
@@ -220,6 +221,7 @@ local function bagEquipment()
         local slotsOK, slotCount = pcall(C_Container.GetContainerNumSlots, bag)
         if slotsOK and type(slotCount) == "number" then
             for slot = 1, slotCount do
+                if checkpoint then checkpoint() end
                 local infoOK, containerInfo = pcall(C_Container.GetContainerItemInfo, bag, slot)
                 if infoOK and containerInfo then
                     local link = containerInfo.hyperlink
@@ -484,12 +486,13 @@ local function vault()
     return snapshot
 end
 
-local function currencyCaps()
+local function currencyCaps(checkpoint)
     local result = {}
     if not C_CurrencyInfo or not C_CurrencyInfo.GetCurrencyListSize or not C_CurrencyInfo.GetCurrencyListInfo then return result end
     local ok, size = pcall(C_CurrencyInfo.GetCurrencyListSize)
     if not ok or type(size) ~= "number" then return result end
     for index = 1, size do
+        if checkpoint then checkpoint() end
         local listOK, listed = pcall(C_CurrencyInfo.GetCurrencyListInfo, index)
         local currencyID = listOK and listed and listed.currencyID
         if currencyID and not listed.isHeader then
@@ -511,7 +514,7 @@ local function currencyCaps()
     return result
 end
 
-local function currencies()
+local function currencies(checkpoint)
     local snapshot = { available = false, capturedAt = time(), entries = {}, truncated = false }
     if not C_CurrencyInfo or not C_CurrencyInfo.GetCurrencyListSize or not C_CurrencyInfo.GetCurrencyListInfo or not C_CurrencyInfo.GetCurrencyInfo then
         snapshot.reason = "The Retail currency API is unavailable in this client."
@@ -526,6 +529,7 @@ local function currencies()
     local seen, limit = {}, math.min(size, 256)
     snapshot.truncated = size > limit
     for index = 1, limit do
+        if checkpoint then checkpoint() end
         local listOK, listed = pcall(C_CurrencyInfo.GetCurrencyListInfo, index)
         local currencyID = listOK and listed and listed.currencyID
         if type(currencyID) == "number" and not listed.isHeader and not seen[currencyID] then
@@ -544,7 +548,7 @@ local function currencies()
     return snapshot
 end
 
-local function reputations()
+local function reputations(checkpoint)
     local snapshot = { available = false, capturedAt = time(), entries = {}, truncated = false }
     if not C_Reputation or not C_Reputation.GetNumFactions or not C_Reputation.GetFactionDataByIndex then
         snapshot.reason = "The Retail reputation API is unavailable in this client."
@@ -559,6 +563,7 @@ local function reputations()
     local seen, limit = {}, math.min(size, 256)
     snapshot.truncated = size > limit
     for index = 1, limit do
+        if checkpoint then checkpoint() end
         local infoOK, info = pcall(C_Reputation.GetFactionDataByIndex, index)
         local factionID = infoOK and info and info.factionID
         if type(factionID) == "number" and not info.isHeader and not seen[factionID]
@@ -582,7 +587,7 @@ local function reputations()
     return snapshot
 end
 
-local function questLog()
+local function questLog(checkpoint)
     local snapshot = { available = false, capturedAt = time(), entries = {}, truncated = false }
     if not C_QuestLog or not C_QuestLog.GetNumQuestLogEntries or not C_QuestLog.GetInfo then
         snapshot.reason = "The Retail quest log API is unavailable in this client."
@@ -601,6 +606,7 @@ local function questLog()
     snapshot.truncated = shownEntries > limit
     local seen = {}
     for index = 1, limit do
+        if checkpoint then checkpoint() end
         local infoOK, info = pcall(C_QuestLog.GetInfo, index)
         if infoOK and type(info) == "table" and not info.isHeader
             and type(info.questID) == "number" and info.questID > 0
@@ -720,7 +726,10 @@ local function selectedOptions(options, defaultEnabled)
     return selected
 end
 
-function ns.BuildSnapshot(options, defaultEnabled)
+-- checkpoint is optional: automated exports pass one that yields between items
+-- and categories. Never call it inside a pcall; Lua 5.1 can't yield across one.
+function ns.BuildSnapshot(options, defaultEnabled, checkpoint)
+    checkpoint = checkpoint or function() end
     local selected = selectedOptions(options, defaultEnabled)
     local snapshot = {
         format = 3,
@@ -732,23 +741,28 @@ function ns.BuildSnapshot(options, defaultEnabled)
     local client = clientProvenance()
     if client then snapshot.client = client end
     if selected.equipment then snapshot.equipment = equipment() end
-    if selected.bagItems then snapshot.bagEquipment = bagEquipment() end
+    checkpoint()
+    if selected.bagItems then snapshot.bagEquipment = bagEquipment(checkpoint) end
     for category in pairs(STORAGE_CATEGORIES) do
         if selected[category] then
+            checkpoint(true)
             snapshot[category] = ns.GetStorage and ns.GetStorage(category)
                 or { available = false, entries = {}, reason = "Storage collection is unavailable." }
         end
     end
+    checkpoint(true)
     if selected.currentSpellbook then snapshot.currentSpellbook = currentSpellbook() end
     if selected.talents then
         snapshot.talents = talentExport()
     end
+    checkpoint(true)
     if selected.vault then snapshot.vault = vault() end
-    if selected.currencyCaps then snapshot.currencyCaps = currencyCaps() end
-    if selected.currencies then snapshot.currencies = currencies() end
-    if selected.reputations then snapshot.reputations = reputations() end
+    if selected.currencyCaps then snapshot.currencyCaps = currencyCaps(checkpoint) end
+    if selected.currencies then snapshot.currencies = currencies(checkpoint) end
+    if selected.reputations then snapshot.reputations = reputations(checkpoint) end
     if selected.decorInventory then snapshot.decorInventory = ns.GetDecorInventory() end
-    if selected.questLog then snapshot.questLog = questLog() end
+    if selected.questLog then snapshot.questLog = questLog(checkpoint) end
+    checkpoint(true)
     if selected.professionRecipes then snapshot.professionRecipes = ns.GetProfessionRecipes() end
     if selected.achievements then snapshot.achievements = ns.GetAchievements() end
     if selected.questHistory then snapshot.questHistory = ns.GetQuestHistory() end
@@ -1256,7 +1270,7 @@ function ns.GetExportCategoryInfo(snapshot, category, includeCharacters)
     }
 end
 
-function ns.BuildAIReport(snapshot)
+function ns.BuildAIReport(snapshot, checkpoint)
     snapshot = snapshot or ns.BuildSnapshot()
     local characterData = snapshot.character or {}
     local characterLabel = plain(characterData.name or "Unknown") .. "-" .. plain(characterData.realm or "Unknown realm")
@@ -1280,6 +1294,7 @@ function ns.BuildAIReport(snapshot)
     append(lines, "")
     for _, category in ipairs(CATEGORY_ORDER) do
         if ns.IsExportSupported(category) then
+            if checkpoint then checkpoint() end
             local info = ns.GetExportCategoryInfo(snapshot, category, false)
             local state
             if not info.enabled then state = "omitted by export settings"
@@ -1291,6 +1306,7 @@ function ns.BuildAIReport(snapshot)
     end
     for _, category in ipairs(CATEGORY_ORDER) do
         if ns.IsExportSupported(category) and ns.GetExportCategoryInfo(snapshot, category, false).enabled then
+            if checkpoint then checkpoint(true) end
             append(lines, "")
             append(lines, reportSection(snapshot, category))
         end
@@ -1365,11 +1381,46 @@ function ns.BuildExport(snapshot, checkpoint)
     return ns.PREFIX .. printable, #json, snapshot
 end
 
+local function clock() return debugprofilestop and debugprofilestop() or GetTime() * 1000 end
+
+-- Collects an automated export's snapshot, and its report if wanted, a few
+-- milliseconds a frame. Calls back with (snapshot, report), or with
+-- (nil, nil, reason), where reason is "combat", "collect" or "report".
+function ns.CollectSnapshotAsync(options, withReport, callback)
+    local cancelled, started, phase = false, 0, "collect"
+    local function checkpoint(nextFrame)
+        if nextFrame or clock() - started >= BACKGROUND_BUDGET then coroutine.yield() end
+    end
+    local task = coroutine.create(function()
+        local snapshot = ns.BuildSnapshot(options, false, checkpoint)
+        phase = "report"
+        return snapshot, withReport and ns.BuildAIReport(snapshot, checkpoint) or nil
+    end)
+    local function step()
+        if cancelled then return end
+        -- Values can be secret in combat, so half a snapshot is thrown away.
+        if InCombatLockdown() then callback(nil, nil, "combat") return end
+        started = clock()
+        local ok, snapshot, report = coroutine.resume(task)
+        if not ok then
+            callback(nil, nil, phase)
+        elseif coroutine.status(task) == "dead" then
+            callback(snapshot, report)
+        else
+            C_Timer.After(0, step)
+        end
+    end
+    C_Timer.After(0, step)
+    return function() cancelled = true end
+end
+
 -- coroutine.resume catches errors without putting yields across a Lua 5.1
--- pcall boundary. Each resume gets its own 4 ms budget and a later frame.
-function ns.BuildExportAsync(snapshot, callback, progress)
+-- pcall boundary. Each resume gets its own time budget and a later frame.
+-- background is for automated exports: a smaller budget, and it waits for
+-- combat to end.
+function ns.BuildExportAsync(snapshot, callback, progress, background)
     local cancelled = false
-    local clock = debugprofilestop or function() return GetTime() * 1000 end
+    local budget = background and BACKGROUND_BUDGET or 4
     local started, checks = 0, 0
     local phase, position, total = "serializing", 0, nil
     local function checkpoint(newPhase, newPosition, newTotal)
@@ -1380,7 +1431,7 @@ function ns.BuildExportAsync(snapshot, callback, progress)
             total = newTotal or total
         end
         checks = checks + 1
-        if checks % 32 == 0 and (clock() - started >= 4 or checks >= 16384) then coroutine.yield() end
+        if checks % 32 == 0 and (clock() - started >= budget or checks >= 16384) then coroutine.yield() end
     end
     local task = coroutine.create(function()
         local captured = snapshot
@@ -1389,6 +1440,7 @@ function ns.BuildExportAsync(snapshot, callback, progress)
     end)
     local function step()
         if cancelled then return end
+        if background and InCombatLockdown() then C_Timer.After(1, step) return end
         started = clock()
         checks = 0
         local ok, code, bytes, exported = coroutine.resume(task)

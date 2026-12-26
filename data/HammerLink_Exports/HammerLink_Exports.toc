@@ -1,0 +1,9 @@
+## Interface: 120107
+## Title: HammerLink Exports
+## Notes: Saves HammerLink automated exports in a separate SavedVariables file.
+## Author: consecrated-hammer
+## Version: @project-version@
+## SavedVariables: HammerLinkExportsDB
+## LoadSavedVariablesFirst: 1
+
+Exports.lua
