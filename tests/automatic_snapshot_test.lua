@@ -157,6 +157,16 @@ advance(2)
 assert(lastOptions and pendingCode)
 pendingCode("HL1:decor")
 
+-- Later decor changes wait their turn, but the first answer after login doesn't.
+pendingCode, lastOptions = nil, nil
+ns.DecorInventoryChanged()
+advance(2)
+assert(not lastOptions, "decor changes keep the usual wait")
+ns.DecorInventoryChanged(true)
+advance(2)
+assert(lastOptions and pendingCode, "the first decor answer exports straight away")
+pendingCode("HL1:first-decor")
+
 -- Combat starting during collection throws that attempt away and tries again.
 advance(60)
 pendingCode, lastOptions = nil, nil
@@ -174,7 +184,7 @@ assert(not lastOptions, "nothing is collected in combat")
 inCombat = false
 advance(5)
 assert(lastOptions and pendingCode, "collection resumes after combat")
-assert(HammerLinkExportsDB.automaticSnapshots[guid] == "HL1:decor", "the last good export is kept meanwhile")
+assert(HammerLinkExportsDB.automaticSnapshots[guid] == "HL1:first-decor", "the last good export is kept meanwhile")
 
 -- The ninth character pushes out the oldest.
 pendingCode("HL1:1")

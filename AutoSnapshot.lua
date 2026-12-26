@@ -183,7 +183,13 @@ events:SetScript("OnEvent", function(_, event, currencyID)
 end)
 
 -- The housing catalogue answers a few seconds after login, and again whenever
--- decor changes.
-function ns.DecorInventoryChanged()
-    if ns.IsAutomaticSnapshotEnabled() and ns.GetAutomaticExportOptions().decorInventory then queueSnapshot(2) end
+-- decor changes. The login export has already gone without it, so the first
+-- answer skips the usual wait. Otherwise a quick relog would save no decor.
+function ns.DecorInventoryChanged(firstLoad)
+    if not ns.IsAutomaticSnapshotEnabled() or not ns.GetAutomaticExportOptions().decorInventory then return end
+    if firstLoad then
+        nextCapture = 0
+        if queued then queued:Cancel(); queued = nil end
+    end
+    queueSnapshot(2)
 end

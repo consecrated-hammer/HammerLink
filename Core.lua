@@ -133,6 +133,7 @@ local function captureDecor()
         local totalsOK, owned, exempt = pcall(C_HousingCatalog.GetDecorTotalOwnedCount)
         if totalsOK then totalOwned, exemptOwned = owned, exempt end
     end
+    local firstLoad = not (ns.decorInventory and ns.decorInventory.available)
     ns.decorInventory = {
         available = true, capturedAt = time(), packedItems = packedItems,
         totalOwnedCount = totalOwned,
@@ -141,7 +142,7 @@ local function captureDecor()
         scope = "account_housing_catalog",
         truncated = false,
     }
-    if ns.DecorInventoryChanged then ns.DecorInventoryChanged() end
+    if ns.DecorInventoryChanged then ns.DecorInventoryChanged(firstLoad) end
     return true
 end
 
@@ -176,6 +177,11 @@ function ns.RefreshDecorInventory()
         -- decor remains part of the inventory.
         if searcher.SetStoredOnly then searcher:SetStoredOnly(false) end
         if searcher.SetBaseVariantOnly then searcher:SetBaseVariantOnly(true) end
+        -- The same starting filters as Blizzard's catalogue.
+        if searcher.SetCollected then searcher:SetCollected(true) end
+        if searcher.SetUncollected then searcher:SetUncollected(true) end
+        if searcher.SetAllowedIndoors then searcher:SetAllowedIndoors(true) end
+        if searcher.SetAllowedOutdoors then searcher:SetAllowedOutdoors(true) end
         if searcher.SetEditorModeContext and Enum and Enum.HouseEditorMode then
             searcher:SetEditorModeContext(Enum.HouseEditorMode.BasicDecor)
         end

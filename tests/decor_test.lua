@@ -26,7 +26,8 @@ C_HousingCatalog = {
 local ns = { HammerCore = { Start = function() end } }
 assert(loadfile("Numbers.lua"))("HammerLink", ns)
 assert(loadfile("Core.lua"))("HammerLink", ns)
-ns.DecorInventoryChanged = function() changed = changed + 1 end
+local first
+ns.DecorInventoryChanged = function(firstLoad) changed, first = changed + 1, firstLoad end
 local function tick() local run = table.remove(timers, 1); assert(run, "expected a retry"); run() end
 
 ns.RefreshDecorInventory()
@@ -46,13 +47,13 @@ results = { 1, 2, 3 }
 tick()
 assert(ns.GetDecorInventory().available and #ns.GetDecorInventory().packedItems == 2 and changed == 1,
     "results are read even without a callback")
-assert(#timers == 0, "retries stop once decor has loaded")
+assert(#timers == 0 and first == true, "retries stop once decor has loaded")
 
 ns.RefreshDecorInventory()
 assert(created == 1 and ns.GetDecorInventory().available, "a refresh keeps the last result while it searches")
 callback()
 tick()
-assert(changed == 2 and #timers == 0)
+assert(changed == 2 and first == false and #timers == 0)
 
 results, ns.decorInventory = {}, nil
 ns.RefreshDecorInventory()
