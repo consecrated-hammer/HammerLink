@@ -20,12 +20,17 @@ function ns.InitializeAutomaticExportOptions()
             ns.db.automaticExportStorage = "companion"
         end
     end
-    if type(ns.db.automaticExportOptions) == "table" then return end
-    local manual = ns.GetExportOptions()
+    local manual, saved = ns.GetExportOptions(), ns.db.automaticExportOptions
+    if type(saved) == "table" then
+        -- Quest history came later. It's opt-in, so it follows the manual choice once.
+        if saved.questHistory == nil then saved.questHistory = manual.questHistory == true end
+        return
+    end
     ns.db.automaticExportOptions = {}
     for _, category in ipairs(ns.GetAutomaticExportCategories()) do
         ns.db.automaticExportOptions[category.key] = manual[category.key] ~= false
     end
+    ns.db.automaticExportOptions.questHistory = manual.questHistory == true
 end
 
 function ns.GetAutomaticExportFormat()

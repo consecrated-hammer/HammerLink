@@ -690,6 +690,7 @@ local collected, collectedReport, reason
 local function keep(snapshot, report, failed) collected, collectedReport, reason = snapshot, report, failed end
 namespace.CollectSnapshotAsync(everything, true, keep)
 assert(not collected and drain() > 10, "collection must spread over frames")
+assert(everything.questHistory and #collected.questHistory.entries == 3, "automated exports offer quest history")
 assert(namespace.BuildExport(collected) == namespace.BuildExport(atOnce), "yielding must not change the snapshot")
 assert(collectedReport == namespace.BuildAIReport(atOnce), "yielding must not change the report")
 namespace.CollectSnapshotAsync({ equipment = true }, false, keep)

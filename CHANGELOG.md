@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **Your quest log keeps receipts.** Automated exports can now include every quest you've completed. Tick **Quest history** under **Export > Automated Exports**. If you already tick it for manual exports, it's on for you.
+
 ## [1.3.0] - 2026-12-27
 
 - **Retail bags get to do their own paperwork too.** Automated exports now work on Retail. Open **Export > Automated Exports** to opt in and pick your data, including currencies, the Great Vault and housing decor. Reload or log out to save the latest export. Keep the included HammerLink Exports companion enabled.

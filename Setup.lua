@@ -38,6 +38,9 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a link to that settings page.
 local WHATS_NEW = {
+    { version = "1.4.0", date = "2026-12-27", items = {
+        { title = "Your quest log keeps receipts", text = "Automated exports can now include every quest you've completed. If you already tick Quest history for manual exports, it's on for you.", kind = "new", page = "Export" },
+    } },
     { version = "1.3.0", date = "2026-12-27", items = {
         { title = "Retail bags do their own paperwork too", text = "Automated exports now work on Retail, with currencies, the Great Vault and housing decor. Opt in, pick your data, then reload or log out to save the latest export.", client = "retail", kind = "new", page = "Export" },
         { title = "Your professions called, they've levelled up", text = "Exports now read your current skill levels without you opening each profession. Recipes still need the window opened.", kind = "improved", page = "Export" },

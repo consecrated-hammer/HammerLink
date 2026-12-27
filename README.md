@@ -116,9 +116,11 @@ See the [storage contract](docs/storage.md) for client compatibility and checks.
 ## Quest history
 
 Tick **Quest history** in the export chooser to include completed quest flags
-alongside your current quest log. It starts off and collects across frames,
-with progress and cancellation. Missing names never discard quest IDs. Large
-exports fall back to IDs and completion status so the history stays intact.
+alongside your current quest log. Automated exports have their own **Quest
+history** choice, which starts out matching this one. It's off by default and
+collects across frames, with progress and cancellation. Missing names never
+discard quest IDs. Large exports fall back to IDs and completion status so the
+history stays intact.
 
 This is the client's current completion record, including any hidden,
 alternate or resettable quest flags it exposes. It cannot reconstruct

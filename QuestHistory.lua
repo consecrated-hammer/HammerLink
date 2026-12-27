@@ -122,8 +122,9 @@ local function collection(yieldWork)
     return result
 end
 
-function ns.GetQuestHistory()
-    return collection(function() end)
+-- yieldWork is optional: automated exports pass one to spread the work out.
+function ns.GetQuestHistory(yieldWork)
+    return collection(yieldWork or function() end)
 end
 
 function ns.CollectQuestHistory(callback, progress)

@@ -719,7 +719,7 @@ local CATEGORY_TITLES = {
 function ns.GetAutomaticExportCategories()
     local categories = {}
     for _, key in ipairs(CATEGORY_ORDER) do
-        if key ~= "achievements" and key ~= "questHistory" and ns.IsExportSupported(key) then
+        if key ~= "achievements" and ns.IsExportSupported(key) then
             categories[#categories + 1] = { key = key, title = CATEGORY_TITLES[key] }
         end
     end
@@ -779,7 +779,10 @@ function ns.BuildSnapshot(options, defaultEnabled, checkpoint)
     checkpoint(true)
     if selected.professionRecipes then snapshot.professionRecipes = ns.GetProfessionRecipes() end
     if selected.achievements then snapshot.achievements = ns.GetAchievements() end
-    if selected.questHistory then snapshot.questHistory = ns.GetQuestHistory() end
+    if selected.questHistory then
+        -- A delay means it needs the game to move on, so take the next frame.
+        snapshot.questHistory = ns.GetQuestHistory(function(_, _, delay) checkpoint(delay ~= nil) end)
+    end
     return snapshot
 end
 

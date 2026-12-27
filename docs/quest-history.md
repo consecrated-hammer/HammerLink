@@ -19,7 +19,10 @@ data-load requests are made and missing names never discard IDs. The native
 enumeration call itself cannot be divided across frames.
 The report body is prepared even for Compact, keeping a later format switch
 responsive. Programmatic `GetQuestHistory` and `BuildSnapshot` calls retain a
-synchronous path; the player-facing chooser always uses `CollectQuestHistory`.
+synchronous path unless given a function to yield with. The player-facing
+chooser always uses `CollectQuestHistory`. Automated exports collect within
+`CollectSnapshotAsync`, on its background budget and outside combat, and
+take their next frame in place of the retry delays.
 
 Quest turn-ins, daily resets and world changes during collection permit one
 replacement scan after 500 ms. Continued changes stay flagged. Closing,

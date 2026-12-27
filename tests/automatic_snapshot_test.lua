@@ -52,6 +52,13 @@ local ns = {
 assert(loadfile("AutoSnapshot.lua"))("HammerLink", ns)
 ns.InitializeAutomaticExportOptions()
 assert(ns.GetAutomaticExportFormat() == "compact")
+assert(ns.db.automaticExportOptions.questHistory == false, "quest history is opt-in")
+manualOptions.questHistory, ns.db.automaticExportOptions.questHistory = true, nil
+ns.InitializeAutomaticExportOptions()
+assert(ns.db.automaticExportOptions.questHistory == true, "older settings follow the manual choice")
+ns.db.automaticExportOptions.questHistory = false
+ns.InitializeAutomaticExportOptions()
+assert(ns.db.automaticExportOptions.questHistory == false, "but only once")
 onEvent()
 advance(2)
 assert(not pendingCode and not lastOptions)
