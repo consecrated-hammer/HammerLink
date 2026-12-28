@@ -38,7 +38,7 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a link to that settings page.
 local WHATS_NEW = {
-    { version = "1.4.0", date = "2026-12-27", items = {
+    { version = "1.4.0", date = "2026-12-28", items = {
         { title = "Your quest log keeps receipts", text = "Automated exports can now include every quest you've completed. If you already tick Quest history for manual exports, it's on for you.", kind = "new", page = "Export" },
     } },
     { version = "1.3.0", date = "2026-12-27", items = {

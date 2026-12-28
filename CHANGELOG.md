@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
 - **Your quest log keeps receipts.** Automated exports can now include every quest you've completed. Tick **Quest history** under **Export > Automated Exports**. If you already tick it for manual exports, it's on for you.
 
 ## [1.3.0] - 2026-12-27
