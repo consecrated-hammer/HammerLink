@@ -780,8 +780,8 @@ function ns.BuildSnapshot(options, defaultEnabled, checkpoint)
     if selected.professionRecipes then snapshot.professionRecipes = ns.GetProfessionRecipes() end
     if selected.achievements then snapshot.achievements = ns.GetAchievements() end
     if selected.questHistory then
-        -- A delay means it needs the game to move on, so take the next frame.
-        snapshot.questHistory = ns.GetQuestHistory(function(_, _, delay) checkpoint(delay ~= nil) end)
+        -- A delay means it's retrying and needs the game to catch up first.
+        snapshot.questHistory = ns.GetQuestHistory(function(_, _, delay) checkpoint(delay ~= nil, delay) end)
     end
     return snapshot
 end
@@ -1409,8 +1409,8 @@ local function clock() return debugprofilestop and debugprofilestop() or GetTime
 -- (nil, nil, reason), where reason is "combat", "collect" or "report".
 function ns.CollectSnapshotAsync(options, withReport, callback)
     local cancelled, started, phase = false, 0, "collect"
-    local function checkpoint(nextFrame)
-        if nextFrame or clock() - started >= BACKGROUND_BUDGET then coroutine.yield() end
+    local function checkpoint(nextFrame, delay)
+        if nextFrame or clock() - started >= BACKGROUND_BUDGET then coroutine.yield(delay) end
     end
     local task = coroutine.create(function()
         local snapshot = ns.BuildSnapshot(options, false, checkpoint)
@@ -1428,7 +1428,8 @@ function ns.CollectSnapshotAsync(options, withReport, callback)
         elseif coroutine.status(task) == "dead" then
             callback(snapshot, report)
         else
-            C_Timer.After(0, step)
+            -- Until it's done, the first value is how long to wait.
+            C_Timer.After(snapshot or 0, step)
         end
     end
     C_Timer.After(0, step)

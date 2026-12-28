@@ -691,6 +691,22 @@ local function keep(snapshot, report, failed) collected, collectedReport, reason
 namespace.CollectSnapshotAsync(everything, true, keep)
 assert(not collected and drain() > 10, "collection must spread over frames")
 assert(everything.questHistory and #collected.questHistory.entries == 3, "automated exports offer quest history")
+
+-- A quest list that isn't ready gets its pause before the second read.
+do
+    local After, getter = C_Timer.After, C_QuestLog.GetAllCompletedQuestIDs
+    local waited, ready, retried = {}, false, nil
+    C_Timer.After = function(delay, job)
+        if delay > 0 then waited[#waited + 1], ready = delay, true end
+        After(delay, job)
+    end
+    C_QuestLog.GetAllCompletedQuestIDs = function() return ready and { 9001 } or nil end
+    namespace.CollectSnapshotAsync({ questHistory = true }, false, function(snapshot) retried = snapshot.questHistory end)
+    drain()
+    C_Timer.After, C_QuestLog.GetAllCompletedQuestIDs = After, getter
+    assert(#waited == 1 and waited[1] == 0.25, "the retry waits as long as it asked to")
+    assert(retried.available and retried.enumerationRetried and #retried.entries == 1, "and then finds the quests")
+end
 assert(namespace.BuildExport(collected) == namespace.BuildExport(atOnce), "yielding must not change the snapshot")
 assert(collectedReport == namespace.BuildAIReport(atOnce), "yielding must not change the report")
 namespace.CollectSnapshotAsync({ equipment = true }, false, keep)
