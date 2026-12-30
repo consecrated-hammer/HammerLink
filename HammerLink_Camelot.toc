@@ -3,7 +3,7 @@
 ## Notes: Export selected character data, including gear, quests and achievements, for Consecrated Hammer or your favourite chatbot.
 ## Author: consecrated-hammer
 ## Version: 1.5.0
-## X-ReleaseDate: 2026-12-30
+## X-ReleaseDate: 2026-12-31
 ## Category-enUS: Data Export
 ## SavedVariables: HammerLinkDB
 ## LoadSavedVariablesFirst: 1
