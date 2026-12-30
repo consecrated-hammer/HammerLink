@@ -5,6 +5,7 @@
 - **Paperwork, but pretty.** HammerLink's settings come in twelve themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem, Zephyr, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window, or pick **Random** for a new look every time you open it. The export windows dress to match.
 - **Home colours.** On WoW Forever, your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.
 - **Signs of life.** Candles flicker, coals spark and leaves sway a little. **Theme effects** on Visibility calms them down.
+- **Wands are gear too.** On WoW Forever, your equipped wand, bow, gun or relic now shows up in exports. Thanks to Hellicon for spotting it.
 - **Meet the family.** A new **More addons** page, at the bottom of settings, shows everything else from the same forge. Point at a card to flip it over, click it for the CurseForge link.
 
 ## [1.4.0] - 2026-12-28

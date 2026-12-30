@@ -44,6 +44,7 @@ INVSLOT_TRINKET1 = 13
 INVSLOT_TRINKET2 = 14
 INVSLOT_MAINHAND = 16
 INVSLOT_OFFHAND = 17
+INVSLOT_RANGED = 18
 NUM_BAG_SLOTS = 4
 Enum = {
     BagIndex = { Backpack = 0, ReagentBag = 5 },
@@ -64,6 +65,7 @@ function time() return 1787200000 end
 function GetRealmName() return "Dath'Remar" end
 function GetInventoryItemLink(_, slot)
     if slot == INVSLOT_HEAD then return "|cff0070dd|Hitem:1001:0:0:0|h[Equipped Helm]|h|r" end
+    if slot == INVSLOT_RANGED then return "|cff1eff00|Hitem:1002:0:0:0|h[Equipped Wand]|h|r" end
 end
 
 local bagItems = {
@@ -290,7 +292,9 @@ assert(namespace.BuildSnapshot().talents.importString == "RETAIL-NATIVE-CODE")
 GetSpecialization = savedGetSpecialization
 C_Traits, C_ClassTalents, C_SpecializationInfo = nil, nil, nil
 
-assert(#snapshot.equipment == 1, "expected equipped item export to remain intact")
+assert(#snapshot.equipment == 2, "expected equipped item export to remain intact")
+assert(snapshot.equipment[2].slot == "RANGED" and snapshot.equipment[2].link:find("Equipped Wand", 1, true),
+    "expected the ranged slot, where Forever keeps wands, bows and guns")
 assert(#snapshot.bagEquipment == 3, "expected every occupied bag slot")
 
 local helm = snapshot.bagEquipment[1]
@@ -366,7 +370,7 @@ assert(snapshot.currentSpellbook.spells[1].name == "Flame Shock" and snapshot.cu
 assert(snapshot.exportOptions.professionRecipes and snapshot.professionRecipes.available, "expected learned profession recipe export")
 assert(snapshot.professionRecipes.professions[1].recipes[1].recipeID == 1261659, "expected cached learned recipe")
 local summary = namespace.FormatExportSummary(snapshot)
-assert(summary:find("equipped 1", 1, true) and summary:find("bag items 3", 1, true), "expected chat export counts")
+assert(summary:find("equipped 2", 1, true) and summary:find("bag items 3", 1, true), "expected chat export counts")
 assert(summary:find("profession entries 1", 1, true), "expected profession entry count in chat summary")
 assert(summary:find("current spells 3", 1, true), "expected current spell count in chat summary")
 assert(snapshot.questLog.totalQuests == 2, "expected quest count without header rows")
@@ -405,7 +409,7 @@ local equipmentInfo = namespace.GetExportCategoryInfo(completeSnapshot, "equipme
 local bagInfo = namespace.GetExportCategoryInfo(completeSnapshot, "bagItems")
 local recipeInfo = namespace.GetExportCategoryInfo(completeSnapshot, "professionRecipes")
 local spellInfo = namespace.GetExportCategoryInfo(completeSnapshot, "currentSpellbook")
-assert(equipmentInfo.count == 1 and bagInfo.count == 3 and recipeInfo.count == 1 and spellInfo.count == 3, "expected chooser category counts from the captured snapshot")
+assert(equipmentInfo.count == 2 and bagInfo.count == 3 and recipeInfo.count == 1 and spellInfo.count == 3, "expected chooser category counts from the captured snapshot")
 assert(equipmentInfo.characters > 0 and recipeInfo.characters > 0, "expected rendered section sizes for chooser warnings")
 
 local aiReport = namespace.BuildAIReport(completeSnapshot)
