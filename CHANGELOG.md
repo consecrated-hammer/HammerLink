@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- **Paperwork, but pretty.** HammerLink's settings come in twelve themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem, Zephyr, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window. The export windows dress to match.
+- **Home colours.** On WoW Forever, your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.
+- **Signs of life.** Candles flicker, coals spark and leaves sway a little. **Theme effects** on Visibility calms them down.
+- **Meet the family.** A new **More addons** page, at the bottom of settings, shows everything else from the same forge. Point at a card to flip it over, click it for the CurseForge link.
+
 ## [1.4.0] - 2026-12-28
 
 - **Your quest log keeps receipts.** Automated exports can now include every quest you've completed. Tick **Quest history** under **Export > Automated Exports**. If you already tick it for manual exports, it's on for you.

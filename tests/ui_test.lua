@@ -41,7 +41,7 @@ local counts = {
     professionRecipes = 142,
 }
 
-local function loadAddon(classic)
+local function loadAddon(classic, skin)
     wow.Install({ HammerLink = { Version = "0.8.0-test" } })
     instrument()
     C_Timer = { After = function() end }
@@ -52,7 +52,7 @@ local function loadAddon(classic)
     GetBuildInfo = function() return "12.1.0", "1", "", 120100 end
     local options = {}
     for _, category in ipairs(categories) do options[category] = true end
-    HammerLinkDB = { schemaVersion = 2, options = options, hammerCore = classic and { theme = "classic" } or nil }
+    HammerLinkDB = { schemaVersion = 2, options = options, hammerCore = { theme = classic and "classic" or nil, skin = skin or "plain" } }
     local ns = {}
     for line in io.lines("HammerLink.toc") do
         local entry = line:gsub("\r", ""):gsub("\\", "/")
@@ -629,8 +629,35 @@ local function run(classic)
     chooser.categoryScroll.GetHeight = function() return 300 end
     switch("achievements", true)
     check(chooser.categoryScroll.scrollPosition == chooser.expandedContentHeight - 300, "scroll reveals the options panel within the viewport")
+    if classic then return end
+
+    -- Changing the theme rebuilds an open chooser, painted, and back again.
+    namespace.ShowExport()
+    local plain = _G.HammerLinkOptionsFrame
+    check(plain:IsShown() and not plain.hcSkin, "the chooser is open and plain")
+    check(HC.Skin.Choose("ivy"), "the theme changes")
+    local painted = _G.HammerLinkOptionsFrame
+    check(painted ~= plain and painted:IsShown() and not plain:IsShown(), "the chooser is rebuilt and still open")
+    check(painted.hcSkin, "and painted")
+    namespace.SetWindowOpacity(0.7)
+    check(painted.hcSkin.board[1].alpha == 0.7, "its board follows Window opacity")
+    check(painted:GetAlpha() == 1, "and its text stays solid")
+    namespace.IsExportGenerating = function() return true end
+    HC.Skin.Choose("forge")
+    check(_G.HammerLinkOptionsFrame == painted and painted:IsShown(), "an export in progress keeps its look")
+    namespace.IsExportGenerating = function() return false end
+    namespace.ShowExport()
+    check(_G.HammerLinkOptionsFrame ~= painted and not painted:IsShown(), "the next export is in the new theme")
+    for _, key in ipairs(HC.Skin.ORDER) do
+        check(HC.Skin.Choose(key), key)
+        for _, spec in ipairs(HC.Settings.order) do HC.Settings:Show(spec.name) end
+        check(next(HC.Settings.errors) == nil, key .. " builds every page")
+    end
+    HC.Skin.Choose("plain")
+    check(_G.HammerLinkOptionsFrame == plain and plain:IsShown(), "changing back returns the first chooser")
 end
 
 run(false)
 run(true)
+
 io.write("HammerLink UI tests passed\n")

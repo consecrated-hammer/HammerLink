@@ -38,6 +38,11 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a link to that settings page.
 local WHATS_NEW = {
+    { version = "1.5.0", date = "2026-12-30", items = {
+        { title = "Paperwork, but pretty", text = "HammerLink's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window. The export windows dress to match.", kind = "new" },
+        { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },
+        { title = "Meet the family", text = "Everything else from the same forge, on one page. Point at a card to flip it over, click it for the CurseForge link.", kind = "new", page = "More addons" },
+    } },
     { version = "1.4.0", date = "2026-12-28", items = {
         { title = "Your quest log keeps receipts", text = "Automated exports can now include every quest you've completed. If you already tick Quest history for manual exports, it's on for you.", kind = "new", page = "Export" },
     } },
@@ -126,6 +131,8 @@ HC:Init({
         }, "\n")
     end,
     diagnostics = function() return ns.BuildDiagnosticReport() end,
+    -- Painted window themes; the player picks in the settings footer.
+    skins = { default = "ivy" },
     whatsNew = WHATS_NEW,
     about = {
         note = "FROM THE LINKSMITH",

@@ -2,8 +2,8 @@ local addonName, ns = ...
 local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 
-local dialog
-local chooserDialog
+-- The finished export and the chooser, one pair per theme.
+local Windows = {}
 
 -- HammerLink's three windows share HammerCore's settings look: an edged
 -- surface, a header bar with the title and a close button, drag by the bar.
@@ -17,6 +17,9 @@ local windows = {}
 -- the player's Window opacity; text and controls are never faded.
 local function applyOpacity(win)
     local opacity = ns.GetWindowOpacity and ns.GetWindowOpacity() or 1
+    local painted = T.Opacity(win, opacity)
+    win.hcBody:SetShown(not painted)
+    if painted then return end
     local r, g, b = T.Unpack("content")
     win.hcBody:SetColorTexture(r, g, b, opacity)
     local br, bg, bb = T.Unpack("outer")
@@ -55,7 +58,7 @@ local function createWindow(name, parent, width, height, titleText, strata)
     bar:SetPoint("TOPLEFT", inset, -inset)
     bar:SetPoint("TOPRIGHT", -inset, -inset)
     bar:SetHeight(HEADER)
-    T.Fill(bar:CreateTexture(nil, "BACKGROUND"), "header"):SetAllPoints()
+    T.Header(bar)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function() win:StartMoving() end)
@@ -277,7 +280,9 @@ local function previewText(output, format)
 end
 
 local function showOutput(output, snapshot, format)
-    dialog = dialog or createDialog()
+    HC.Skin.CatchUp(Windows)
+    Windows.dialog = Windows.dialog or createDialog()
+    local dialog = Windows.dialog
     local compact = format ~= "ai"
     dialog:SetSize(compact and 520 or 760, (compact and 310 or 360) + HEADER - 40)
     dialog.box:SetWidth(compact and 440 or 680)
@@ -592,7 +597,7 @@ end
 -- Storage reads run independently while the relevant game window is open.
 -- Replace captured tables only; exports already generating keep their selection.
 function ns.StorageChanged(category, updated)
-    local f = chooserDialog
+    local f = Windows.chooser
     if not f or not f.snapshot or not f:IsShown() or f.generating then return end
     if updated and category and ns.IsExportSupported(category) and ns.GetStorage then
         f.snapshot[category] = ns.GetStorage(category)
@@ -816,7 +821,7 @@ end
 -- The saved format changed somewhere else (the minimap menu): an open
 -- chooser follows it.  An export in progress keeps the format it started with.
 function ns.ExportFormatChanged()
-    local f = chooserDialog
+    local f = Windows.chooser
     if not f or f.generating then return end
     f.format = ns.GetExportFormat()
     f.noticeMessage = nil
@@ -824,7 +829,7 @@ function ns.ExportFormatChanged()
 end
 
 function ns.IsExportGenerating()
-    return chooserDialog ~= nil and chooserDialog.generating == true
+    return Windows.chooser ~= nil and Windows.chooser.generating == true
 end
 
 -- HammerCore's select row (label left, themed select and menu right) on a
@@ -1148,27 +1153,39 @@ function ns.ShowExport()
         ns.Print("Could not inspect export data: " .. tostring(snapshot))
         return
     end
-    if dialog then dialog:Hide() end
-    chooserDialog = chooserDialog or createChooserDialog()
-    if chooserDialog.achievementPicker then
-        chooserDialog.closing = true
-        chooserDialog.achievementPicker:Hide()
-        chooserDialog.closing = false
+    if Windows.dialog then Windows.dialog:Hide() end
+    HC.Skin.CatchUp(Windows)
+    Windows.chooser = Windows.chooser or createChooserDialog()
+    local chooser = Windows.chooser
+    if chooser.achievementPicker then
+        chooser.closing = true
+        chooser.achievementPicker:Hide()
+        chooser.closing = false
     end
-    if chooserDialog.cancelExport then chooserDialog.cancelExport() end
-    chooserDialog.generating = false
-    chooserDialog.generate:SetText("Generate export")
-    chooserDialog.cancelExport = nil
-    chooserDialog.errorMessage, chooserDialog.noticeMessage = nil, nil
-    chooserDialog.snapshot = snapshot
-    chooserDialog.format = ns.GetExportFormat()
-    collectAchievements(chooserDialog)
-    collectQuestHistory(chooserDialog)
-    chooserDialog:Show()
+    if chooser.cancelExport then chooser.cancelExport() end
+    chooser.generating = false
+    chooser.generate:SetText("Generate export")
+    chooser.cancelExport = nil
+    chooser.errorMessage, chooser.noticeMessage = nil, nil
+    chooser.snapshot = snapshot
+    chooser.format = ns.GetExportFormat()
+    collectAchievements(chooser)
+    collectQuestHistory(chooser)
+    chooser:Show()
 end
+
+-- Changing the theme rebuilds the chooser in the new one. A finished export and
+-- one still generating keep their look until they're closed.
+HC.Skin.Own({ owner = Windows, fields = { "dialog", "chooser" },
+    shown = function() return Windows.chooser ~= nil and Windows.chooser:IsShown() end,
+    busy = function()
+        return ns.IsExportGenerating() or (Windows.dialog ~= nil and Windows.dialog:IsShown())
+    end,
+    hide = function() Windows.chooser:Hide() end,
+    show = function() ns.ShowExport() end })
 
 -- A settings reset changes only selections. Rebuild an open chooser so its
 -- optional collectors are cancelled and the controls follow those choices.
 function ns.ExportChoicesChanged()
-    if chooserDialog and chooserDialog:IsShown() and not chooserDialog.generating then ns.ShowExport() end
+    if Windows.chooser and Windows.chooser:IsShown() and not Windows.chooser.generating then ns.ShowExport() end
 end
