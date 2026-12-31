@@ -12,6 +12,8 @@ Questions, bugs or ideas? Come say hi on the [Consecrated Hammer Discord](https:
 
 HammerLink exports your character's live data from the game, either as a readable report you can paste straight into ChatGPT, Claude or another AI, or as a compact `HL1:` snapshot for tools that import it. It reads what the game knows right now, including things the Blizzard armory API doesn't show or only updates much later.
 
+![The export window, where you choose a format and what to include](.github/images/export-window.png)
+
 ## What it does
 
 - **Two formats.** The Readable report is structured Markdown with names, IDs and clearly labelled gaps. The `HL1:` snapshot is compact and versioned for importers.
