@@ -41,6 +41,8 @@ then opens the copy window. Generate blocking reasons and Enable all confirmatio
 capture; **Settings** returns to the Export page. Closing cancels chooser jobs.
 Export windows use HammerCore's Window scale when opened.
 
+**Theme**, at the bottom of the settings window, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
+
 The compact-code copy window selects the full export automatically. Click the
 text to select it again, then press Ctrl+C. The field is read-only so an
 accidental keypress can't change the code. Large exports show a labelled
